@@ -16,12 +16,25 @@ Exit codes: 0 ok, 2 bad input.
 import argparse
 import os
 
-from ftb_common import PLUGIN_ROOT, atomic_write, load_json_loose, load_snapshot, now_iso, slides_by_id
+from ftb_common import (PLUGIN_ROOT, atomic_write, domain_match, load_json_loose, load_snapshot, now_iso,
+                        slides_by_id)
 from build_requests import deck_order
 from xlsx_io import write_xlsx
 
 MANIFEST_COLUMNS = ["day", "position", "slide_id", "master_object_id", "deck_object_id", "title", "summary",
-                    "keywords", "source", "status", "adaptation_needed", "est_minutes", "kind"]
+                    "keywords", "source", "status", "domain", "domain_match", "client_refs", "adaptation_needed",
+                    "proposal", "est_minutes", "kind"]
+
+
+def describe_proposal(a):
+    parts = []
+    if a.get("proposal"):
+        parts.append(a["proposal"])
+    if a.get("alternative_slide_id"):
+        parts.append(f"swap for {a['alternative_slide_id']}")
+    elif a.get("alternatives"):
+        parts.append("alternatives: " + ", ".join(a["alternatives"]))
+    return "; ".join(parts)
 
 
 def bullet(lines, empty="None."):
@@ -43,9 +56,12 @@ def main():
     snap = load_snapshot(args.snapshot)
     index = slides_by_id(snap)
     qa = {q["day"]: q for q in (load_json_loose(p) for p in args.qa)}
-    adapt = {}
+    adapt, proposal = {}, {}
     for a in plan.get("adaptations", []):
         adapt.setdefault((a["day"], a["slide_id"]), []).append(a["what"])
+        text = describe_proposal(a)
+        if text:
+            proposal.setdefault((a["day"], a["slide_id"]), []).append(text)
 
     rows, deck_rows = [], []
     for day in plan["days"]:
@@ -65,7 +81,10 @@ def main():
                          "title": row.get("title", ""), "summary": row.get("summary", ""),
                          "keywords": ", ".join(row.get("topics", [])), "source": source or "master",
                          "status": entry.get("status") or row.get("status", ""),
+                         "domain": row.get("domain", ""), "domain_match": domain_match(row, plan.get("domain")),
+                         "client_refs": ", ".join(row.get("client_terms", [])) or row.get("client_refs", ""),
                          "adaptation_needed": "; ".join(adapt.get((number, entry["slide_id"]), [])),
+                         "proposal": "; ".join(proposal.get((number, entry["slide_id"]), [])),
                          "est_minutes": row.get("est_minutes", ""), "kind": "slide"})
         q = qa.get(number)
         qa_cell = "not run" if not q else ("deliverable" if q["deliverable"] else "NOT deliverable")
@@ -82,12 +101,13 @@ def main():
                   f["message"]] for f in plan["flags"]]
     flag_rows += [[f["severity"], f["check"], f["day"], "", f.get("object_id") or "", f["message"]]
                   for f in findings]
-    adaptation_rows = [[a["day"], a["slide_id"], a["kind"], a["what"]] for a in plan.get("adaptations", [])]
+    adaptation_rows = [[a["day"], a["slide_id"], a["kind"], a["what"], describe_proposal(a)]
+                       for a in plan.get("adaptations", [])]
 
     built_at = now_iso()
     tabs = [("Manifest", MANIFEST_COLUMNS, rows),
             ("Flags", ["severity", "check", "day", "item_id", "slide_or_object", "message"], flag_rows),
-            ("Adaptations", ["day", "slide_id", "kind", "what"], adaptation_rows)]
+            ("Adaptations", ["day", "slide_id", "kind", "what", "proposal"], adaptation_rows)]
     manifest_path = os.path.join(args.out_dir, f"{plan['training_id']}_{plan['build_version']}_manifest.xlsx")
     atomic_write(manifest_path, write_xlsx(tabs))
 
@@ -96,7 +116,8 @@ def main():
                 + (f"; near-misses {', '.join(i['near_misses'])}" if i.get("near_misses") else "")
                 for d in plan["days"] for i in d["items"]]
     pictures = [f["message"] for f in findings if f["check"] == "unchecked_screenshot"]
-    open_items = [f"{a['slide_id']} (day {a['day']}): {a['what']}" for a in plan.get("adaptations", [])]
+    open_items = [f"{a['slide_id']} (day {a['day']}): {a['what']}" for a in plan.get("adaptations", [])
+                  if not a.get("proposal") and not a.get("alternative_slide_id")]
     if len(qa) < len(plan["days"]):
         open_items.append(f"QA ran on {len(qa)} of {len(plan['days'])} days")
     approved = plan.get("approved") or {}
@@ -116,6 +137,7 @@ def main():
         replacements=bullet([f"`{k}` → {v}" for k, v in plan.get("client_tokens", {}).items()]
                             + ["agenda and divider tokens filled from the spec"]),
         adaptations=bullet([f"Day {a['day']} {a['slide_id']} ({a['kind']}): {a['what']}"
+                            + (f" → {describe_proposal(a)}" if describe_proposal(a) else "")
                             for a in plan.get("adaptations", [])]),
         pictures=bullet(pictures),
         open_items=bullet(open_items))

@@ -74,6 +74,10 @@ Runtime files go to `./.ftb/` in the current directory (`FTB_WORK` overrides it)
 - **Plan is the contract.** `/build` runs only an approved plan whose `plan_hash` still matches. It stops on drift
   (master `modifiedTime` or index content changed since the plan).
 - **I-4.** Drafted rows are always `draft`; review fields are never filled by the scripts.
+- **Client references are marked, not rewritten.** `/extract` marks `client_refs=yes` with the `client_terms` found
+  (registry scan, plus Claude reading text, notes and screenshots; new terms are proposed for the registry).
+  `/plan` blocks a slide carrying another client's terms and lists neutral alternatives. An example from another
+  domain gets an adaptation proposal or a swap, which the trainer approves and the manifest records.
 - **Blank means unchecked.** An empty `client_refs_checked` or `screenshots_checked` raises a warning.
 - **Nothing written on failure.** Outputs go through temp file + rename.
 

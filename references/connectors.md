@@ -45,7 +45,7 @@ Tools: `read_presentation`, `read_slide_page`, `read_slide_page_thumbnail`,
 | --- | --- |
 | Revision check (verify, before every batch) | `presentationId,revisionId,title` |
 | Build header of a copy | `presentationId,revisionId,slides(objectId,slideProperties(isSkipped))` |
-| Text extraction / QA scan | `presentationId,revisionId,title,slides(objectId,slideProperties(isSkipped,notesPage(notesProperties,pageElements(objectId,shape(text(textElements(textRun(content,style(link)))))))),pageElements(objectId,title,description,image(sourceUrl),shape(placeholder(type),text(textElements(textRun(content,style(link))))),table(tableRows(tableCells(text(textElements(textRun(content,style(link))))))),elementGroup(children)))` |
+| Text extraction / QA scan | `presentationId,revisionId,title,layouts(objectId,pageElements(objectId,title,description,shape(text(textElements(textRun(content)))))),masters(objectId,pageElements(objectId,title,description,shape(text(textElements(textRun(content)))))),slides(objectId,slideProperties(isSkipped,notesPage(notesProperties,pageElements(objectId,shape(text(textElements(textRun(content,style(link)))))))),pageElements(objectId,title,description,image(sourceUrl),shape(placeholder(type),text(textElements(textRun(content,style(link))))),table(tableRows(tableCells(text(textElements(textRun(content,style(link))))))),elementGroup(children)))` |
 
 If one full-text read of a deck is too large, read it in chunks (per slide with
 `read_slide_page`, or in slide ranges if the tool supports them) and save the

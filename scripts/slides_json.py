@@ -10,8 +10,11 @@ from ftb_common import EXIT_BAD_INPUT, fail, load_json_loose
 
 
 def load_presentations(paths):
-    """Load one or more read_presentation results; return (presentation_meta, slides in order, deduped)."""
-    meta, slides, seen = {}, [], set()
+    """Load one or more read_presentation results; return (presentation_meta, slides in order, deduped).
+
+    Layouts and masters (where footers and logos live) are kept in meta["other_pages"] as (kind, page).
+    """
+    meta, slides, seen = {"other_pages": []}, [], set()
     for path in paths:
         data = load_json_loose(path)
         if not isinstance(data, dict) or "slides" not in data:
@@ -20,6 +23,11 @@ def load_presentations(paths):
         for key in ("presentationId", "revisionId", "title"):
             if data.get(key) and key not in meta:
                 meta[key] = data[key]
+        for kind in ("layouts", "masters"):
+            for page in data.get(kind) or []:
+                if page.get("objectId") and page["objectId"] not in seen:
+                    seen.add(page["objectId"])
+                    meta["other_pages"].append((kind[:-1], page))
         for slide in data["slides"]:
             if slide.get("objectId") and slide["objectId"] not in seen:
                 seen.add(slide["objectId"])

@@ -40,6 +40,14 @@ slides that fit the minutes, level and personas:
   or `missing` and list the closest slides by ID as `near_misses`. A missing label is not evidence of absence.
 - Use `read_slide_page_thumbnail` only for borderline slides (2 or 3 per plan, not per item).
 - Hands-on items normally get no slides (an exercise intro at most).
+- **Client references.** Never pick a slide whose `foreign_client_terms` is non-empty: it still carries another
+  client's names and blocks the plan. Pick a neutral alternative on the same topic instead.
+- **Domain fit.** Prefer `domain_match` `yes` or `neutral`. When the best slide for a point is an example from
+  another domain (`no`, e.g. the manufacturing shift story for an insurance client), keep it only with an
+  adaptation proposal: a concrete example in the client's domain, built on the spec's `mini_use_case` (e.g. "show
+  claims, policies and adjusters as the three objects instead of containers, operations and shifts"), or an
+  `alternative_slide_id` from the index. Nothing is rewritten; the proposal goes to the trainer's adaptation list
+  and the build manifest.
 
 Write `T/plan_draft.json`:
 ```json
@@ -49,6 +57,8 @@ Write `T/plan_draft.json`:
     "near_misses": [], "rationale": "one line"}]}]}
 ```
 `build_version`: v1 for a new training; a changed spec on an existing training gets the next version (D-6).
+Adaptation proposals go on the item: `"adaptations": [{"slide_id": "ONT-004", "proposal": "…",
+"alternative_slide_id": "ONT-009"}]` (either field may be left out).
 
 ## 5. Checks (script)
 `python3 SCRIPTS/plan_check.py check --draft T/plan_draft.json --spec T/spec.json --verify WORK/verify.json --out T/plan.json`
@@ -59,7 +69,8 @@ Warnings are for the trainer to accept or fix.
 Show per day: a time-boxed agenda (start–end, item, slides by ID and title,
 planned vs. estimated minutes, rating), then the flags grouped by severity,
 then the gap report (missing/partial items with near-misses), then the
-adaptation list (domain examples to swap, stale slides that get a banner).
+adaptation list: per other-domain slide, the proposed client-domain example or the alternative slides
+the check listed, then stale slides that get a banner. Ask the trainer to accept, change or drop each proposal.
 State the snapshot date and that index entries still marked draft are unreviewed.
 
 ## 7. Approval

@@ -6,7 +6,12 @@
     python3 scripts/plan_check.py approve --plan .ftb/<t>/plan.json --by "Trainer Name"
 
 The draft is what Claude wrote: per day, per item_id, the ordered slide_ids, a
-rating (covered/partial/missing), near_misses and a rationale. `check` merges in
+rating (covered/partial/missing), near_misses, a rationale, and optional
+adaptation proposals for slides whose example does not fit the client:
+  "adaptations": [{"slide_id": "ONT-004", "proposal": "use a claims-triage example
+                   instead of the manufacturing shift story", "alternative_slide_id": "ONT-009"}]
+Nothing is rewritten: proposals go to the trainer's adaptation list and the manifest.
+Slides still carrying another client's terms (client_terms) block the plan (I-7). `check` merges in
 the spec (titles, times, minutes), the index facts per slide, the master and
 snapshot identity (for drift), and the flags. `approve` refuses a plan with
 blocking flags and stamps approved_by/at and plan_hash; /build executes only that.
@@ -18,8 +23,8 @@ Exit codes: 0 ok, 1 blocking flags (plan still written so the report can be read
 import argparse
 import sys
 
-from ftb_common import (EXIT_BAD_INPUT, EXIT_CHECK_FAILED, canonical_hash, effective_status, fail, is_yes,
-                        level_rank, load_json_loose, load_snapshot, master_id, now_iso, slides_by_id, snapshot_hash, thresholds,
+from ftb_common import (EXIT_BAD_INPUT, EXIT_CHECK_FAILED, canonical_hash, domain_match, effective_status, fail,
+                        foreign_terms, is_yes, level_rank, registry_clients, load_json_loose, load_snapshot, master_id, now_iso, slides_by_id, snapshot_hash, thresholds,
                         write_json)
 
 CONTENT_TYPES_EXCLUDED = {"divider", "agenda", "title", "team"}
@@ -55,6 +60,22 @@ def templates_in(snap):
     return found
 
 
+def alternatives(row, snap, training, clients, exclude, limit=5):
+    """Slides on the same topics that are domain-neutral or in the client's domain and carry no other
+    client's terms. Listed (not ranked beyond index order) so the trainer can swap the example."""
+    topics = set(row.get("topics", []))
+    found = []
+    for other in snap["slides"]:
+        if other["slide_id"] in exclude or not topics & set(other.get("topics", [])):
+            continue
+        if is_yes(other.get("generated")) or str(other.get("status")).lower() == "retired":
+            continue
+        if domain_match(other, training["domain"]) == "no" or foreign_terms(other, training["client"], clients):
+            continue
+        found.append(other["slide_id"])
+    return found[:limit] + ([f"+{len(found) - limit} more"] if len(found) > limit else [])
+
+
 def check(draft, spec, snap, verify):
     flags = Flags()
     limits = thresholds(snap)
@@ -64,6 +85,8 @@ def check(draft, spec, snap, verify):
     tokens = training["client_tokens"]
     draft_days = {int(d["day"]): d for d in draft.get("days", [])}
     templates = templates_in(snap)
+    clients = registry_clients(snap)
+    proposals = {}  # (day, slide_id) -> proposal from the draft
     deck_order = []  # (day, slide_id) across the whole training, for prerequisites
 
     for warning in spec.get("warnings", []):
@@ -101,6 +124,17 @@ def check(draft, spec, snap, verify):
                              "title": row.get("title", ""), "est_minutes": minutes(row, limits),
                              "status": status, "banner": status in ("review due", "outdated")})
                 deck_order.append((number, slide_id))
+            picked_ids = {ref["slide_id"] for ref in refs}
+            for proposal in picked.get("adaptations", []):
+                sid, alt = proposal.get("slide_id"), proposal.get("alternative_slide_id")
+                if sid not in picked_ids:
+                    flags.add("blocking", "plan_shape", f"adaptation for {sid}, which is not in this item", number,
+                              spec_item["item_id"], sid)
+                elif alt and alt not in index:
+                    flags.add("blocking", "plan_shape", f"alternative {alt} for {sid} is not in the index", number,
+                              spec_item["item_id"], sid)
+                else:
+                    proposals[(number, sid)] = proposal
             rating = picked.get("rating") or ("covered" if refs else "missing")
             if spec_item["block"] in ("theory", "recap") and not refs:
                 rating = "missing"
@@ -112,6 +146,7 @@ def check(draft, spec, snap, verify):
                      "items": items})
 
     position = {key: i for i, key in enumerate(deck_order)}
+    seen_all = {slide_id for _, slide_id in deck_order}
     first_seen = {}
     for i, (_, slide_id) in enumerate(deck_order):
         first_seen.setdefault(slide_id, i)
@@ -162,14 +197,32 @@ def check(draft, spec, snap, verify):
                     unreviewed.append(slide_id)
                 if is_yes(row.get("contains_screenshots")) and not str(row.get("screenshots_checked") or "").strip():
                     unchecked_pics.append(slide_id)
-                if is_yes(row.get("domain_specific")):
-                    domain = str(row.get("domain") or "").lower()
+                foreign = foreign_terms(row, training["client"], clients)
+                if foreign:
+                    flags.add("blocking", "client_reference", f"{slide_id} still carries another client's terms "
+                              f"({', '.join(foreign)}): sanitise it in the master (I-7) or pick an alternative: "
+                              + (", ".join(alternatives(row, snap, training, clients, seen_all)) or "none found"),
+                              number, item_id, slide_id)
+                proposal = proposals.get((number, slide_id))
+                if domain_match(row, training["domain"]) == "no":
+                    domain = str(row.get("domain") or "").lower() or "another domain"
+                    alts = alternatives(row, snap, training, clients, seen_all)
                     fill = [p for p in row.get("placeholders", []) if p in tokens]
-                    if domain and domain != training["domain"] and not fill:
-                        flags.add("warning", "wrong_domain", f"{slide_id} uses a {domain} example and has no "
-                                  "token to replace", number, item_id, slide_id)
+                    if not proposal and not fill:
+                        flags.add("warning", "wrong_domain", f"{slide_id} uses a {domain} example, the client is "
+                                  f"{training['domain'] or 'unspecified'}; propose an adaptation or swap for: "
+                                  + (", ".join(alts) or "no neutral alternative"), number, item_id, slide_id)
                     adaptations.append({"slide_id": slide_id, "day": number, "kind": "domain",
-                                        "what": row.get("domain_replace") or f"{domain} example"})
+                                        "what": row.get("domain_replace") or f"{domain} example",
+                                        "proposal": (proposal or {}).get("proposal", ""),
+                                        "alternative_slide_id": (proposal or {}).get("alternative_slide_id", ""),
+                                        "alternatives": alts})
+                elif proposal:
+                    adaptations.append({"slide_id": slide_id, "day": number, "kind": "proposal",
+                                        "what": row.get("domain_replace") or "trainer adaptation",
+                                        "proposal": proposal.get("proposal", ""),
+                                        "alternative_slide_id": proposal.get("alternative_slide_id", ""),
+                                        "alternatives": []})
                 for token in row.get("placeholders", []):
                     if token not in tokens:
                         flags.add("blocking", "leftover_placeholder", f"{slide_id} carries {token} and the spec "

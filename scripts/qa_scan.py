@@ -7,7 +7,7 @@
         --deck .ftb/<t>/built_day1_*.json --out .ftb/<t>/qa_day1.json
 
 Blocking: a client-registry term (any client but this one) in slide text, tables,
-notes, alt text or links (X1 surfaces); a leftover placeholder ([Client, [Project,
+notes, alt text or links (X1 surfaces), or on a layout or master; a leftover placeholder ([Client, [Project,
 <client, {{); slide count or order different from the plan.
 Warning: pictures on slides without a visual check date (text scans cannot see
 names in screenshots); a stale slide without its banner.
@@ -32,7 +32,7 @@ def registry(snap, client):
     return {t: c for t, c in terms.items() if c.strip().lower() != own and t.strip().lower() != own}
 
 
-def scan(plan, day, slides, snap):
+def scan(plan, day, slides, snap, other_pages=()):
     findings = []
 
     def add(severity, check, message, position=None, object_id=None):
@@ -72,6 +72,12 @@ def scan(plan, day, slides, snap):
                              for el in iter_elements(slide.get("pageElements")))
             if not has_banner:
                 add("warning", "stale_without_banner", "stale slide has no review banner", position, oid)
+    for kind, page in other_pages:  # layouts and masters reach every slide that uses them
+        for surface, element_id, text in slide_surfaces(page):
+            for term, pattern in patterns:
+                if pattern.search(text):
+                    add("blocking", "client_term", f"'{term}' ({terms[term]}) on {kind} {page['objectId']} "
+                        f"({surface})", None, page["objectId"])
     if unchecked:
         add("warning", "unchecked_screenshot", f"{len(unchecked)} slides with pictures lack a visual check "
             f"(positions {', '.join(map(str, unchecked))}): look at them before delivery")
@@ -94,7 +100,7 @@ def main():
     meta, slides = load_presentations(args.deck)
     if meta.get("presentationId") and meta["presentationId"] != recorded:
         fail(EXIT_BAD_INPUT, f"deck {meta['presentationId']} is not the day {args.day} copy {recorded}")
-    findings = scan(plan, args.day, slides, load_snapshot(args.snapshot))
+    findings = scan(plan, args.day, slides, load_snapshot(args.snapshot), meta.get("other_pages", []))
     blocking = sum(1 for f in findings if f["severity"] == "blocking")
     write_json(args.out, {"day": args.day, "presentation_id": recorded, "scanned_at": now_iso(),
                           "slides": len(slides), "deliverable": blocking == 0, "findings": findings})

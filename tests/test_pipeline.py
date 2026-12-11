@@ -46,10 +46,12 @@ def fake_master(presentation_id=MASTER, revision="rev-master-1"):
         slide("g_adv", [shape("e8", "Spark tuning", "TITLE"), shape("e9", "Executors and partitions")]),
         slide("g_back", [shape("e10", "Incremental details", "TITLE"), shape("e11", "Backup")]),
         slide("g_client", [shape("e12", "Working with [Client]", "TITLE"),
-                           shape("e13", "As built for BSCI shift supervisors")]),
+                           shape("e13", "As built for shift supervisors on the line")]),
+        slide("g_leak", [shape("e18", "Container story", "TITLE"), shape("e19", "How BSCI tracks containers")]),
+        slide("g_light", [shape("e20", "Foundry in one slide", "TITLE")]),
         slide("g_agenda", [shape("e14", "Agenda · {{day.title}}", "TITLE"), shape("e15", "{{agenda}}")], hidden=True),
         slide("g_div", [shape("e16", "{{session.title}}", "TITLE"), shape("e17", "{{session.time}}")], hidden=True),
-    ]}
+    ], "layouts": [{"objectId": "lay1", "pageElements": [shape("e30", "Confidential – Boston Scientific")]}]}
 
 
 DRAFTS = {
@@ -67,7 +69,13 @@ DRAFTS = {
          "level": "intermediate", "topics": ["pipeline-builder"], "modules": ["M1"]},
         {"master_object_id": "g_client", "slide_id": "ONT-001", "summary": "Client example",
          "slide_type": "concept", "level": "beginner", "topics": ["foundry-overview"], "domain_specific": "yes",
-         "domain": "medtech", "status": "valid"},
+         "domain": "manufacturing", "domain_replace": "shift supervisor example", "status": "valid",
+         "client_refs": "no"},
+        {"master_object_id": "g_leak", "slide_id": "ONT-002", "summary": "Container story", "slide_type": "concept",
+         "level": "beginner", "topics": ["foundry-overview"],
+         "client_refs_found": [{"term": "Jane Roe", "kind": "person", "client": "BSCI", "where": "picture"}]},
+        {"master_object_id": "g_light", "slide_id": "PIP-005", "summary": "Foundry in one slide",
+         "slide_type": "concept", "level": "beginner", "topics": ["foundry-overview"]},
         {"master_object_id": "g_agenda", "slide_id": "GEN-001", "summary": "Daily agenda template",
          "slide_type": "agenda", "template_kind": "daily_agenda"},
         {"master_object_id": "g_div", "slide_id": "GEN-002", "summary": "Divider template",
@@ -176,10 +184,13 @@ class Pipeline(unittest.TestCase):
         self.assertIn("id_labels: 1", out)
         self.assertIn("backup_labels: 1", out)
         self.assertIn("slides_with_registry_hits: 1", out)
+        self.assertIn("layout_master_hits: 1", out)
         self.put("drafts.json", DRAFTS)
         out = self.run_script("index_draft.py", "--extract", self.path("extract.json"), "--drafts",
                               self.path("drafts.json"), "--out", self.path("index.xlsx"))
         self.assertIn("status ignored", out)
+        self.assertIn("client_refs=no ignored", out)
+        self.assertIn("1 new registry terms proposed: Jane Roe", out)
         self.run_script("index_sync.py", "--from-xlsx", self.path("index.xlsx"),
                         "--out", self.path(".ftb/index_snapshot.json"))
         return self.load(".ftb/index_snapshot.json")
@@ -207,7 +218,7 @@ class Pipeline(unittest.TestCase):
     def test_snapshot_round_trip(self):
         snap = self.prepare_index()
         ids = [s["slide_id"] for s in snap["slides"]]
-        self.assertEqual(len(ids), 8)
+        self.assertEqual(len(ids), 10)
         self.assertNotIn(CANARY_ID, ids)
         over = next(s for s in snap["slides"] if s["master_object_id"] == "g_over")
         self.assertEqual(over["slide_id"], "PIP-001")  # from the notes tag
@@ -216,6 +227,11 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(client["status"], "draft")  # drafts can never set valid (I-4)
         self.assertEqual(client["placeholders"], ["[Client]"])
         self.assertEqual(next(s for s in snap["slides"] if s["slide_id"] == "PIP-004")["depth"], "backup")
+        leak = next(s for s in snap["slides"] if s["slide_id"] == "ONT-002")
+        self.assertEqual(leak["client_refs"], "yes")
+        self.assertEqual(leak["client_terms"], ["BSCI", "Jane Roe"])
+        self.assertEqual(client["client_refs"], "")  # blank = unchecked
+        self.assertIn("Jane Roe", [r["term"] for r in snap["client_registry"]])
 
     def test_canary_missing_fails(self):
         tabs = xlsx_io.read_xlsx(xlsx_io.write_xlsx([("Slides", ["slide_id", "master_object_id", "title", "status",
@@ -235,11 +251,13 @@ class Pipeline(unittest.TestCase):
         out = self.plan()
         self.assertIn("level_mismatch", out)
         self.assertNotIn("wrong_domain", out)  # ONT-001 carries a token, so it is adaptable
+        self.assertNotIn("client_reference", out)
         self.assertIn("unreviewed_entry", out)
         self.assertIn("unchecked_screenshot", out)
         plan = self.load("plan.json")
-        self.assertIn({"slide_id": "ONT-001", "day": 1, "kind": "domain", "what": "medtech example"},
-                      plan["adaptations"])
+        domain = next(a for a in plan["adaptations"] if a["slide_id"] == "ONT-001")
+        self.assertEqual(domain["kind"], "domain")
+        self.assertEqual(domain["alternatives"], ["PIP-005"])  # neutral, same topic, not in the plan
         self.assertEqual(plan["summary"]["blocking"], 0)
         self.assertEqual(plan["days"][0]["items"][0]["start"], "09:00")
         self.run_script("build_requests.py", "precheck", "--plan", self.path("plan.json"), "--verify",
@@ -261,6 +279,46 @@ class Pipeline(unittest.TestCase):
         self.assertIn("unknown slide_id NOPE-1", out)
         self.assertIn("leftover_placeholder", out)
         self.run_script("plan_check.py", "approve", "--plan", self.path("plan.json"), "--by", "T", expect=1)
+
+    def check_draft(self, items, expect=0):
+        self.put("spec.yaml", SPEC)
+        self.run_script("spec_check.py", self.path("spec.yaml"), "--snapshot", self.path(".ftb/index_snapshot.json"),
+                        "--out", self.path("spec.json"))
+        self.put("draft.json", {"days": [{"day": 1, "items": items}]})
+        return self.run_script("plan_check.py", "check", "--draft", self.path("draft.json"), "--spec",
+                               self.path("spec.json"), "--verify", self.path(".ftb/verify.json"),
+                               "--out", self.path("plan.json"), expect=expect)
+
+    def test_other_client_reference_blocks_with_alternatives(self):
+        self.prepare_index()
+        self.verify()
+        out = self.check_draft([{"item_id": "d1-i01", "slides": ["PIP-001", "ONT-002"]}], expect=1)
+        self.assertIn("ONT-002 still carries another client's terms (BSCI, Jane Roe)", out)
+        self.assertIn("pick an alternative: PIP-005", out)
+
+    def test_adaptation_proposal_reaches_manifest(self):
+        self.prepare_index()
+        self.verify()
+        self.check_draft([{"item_id": "d1-i01", "slides": ["PIP-001", "ONT-001"], "adaptations": [
+            {"slide_id": "ONT-001", "proposal": "use a claims-triage example instead of the shift supervisor"}]},
+            {"item_id": "d1-i02", "slides": ["PIP-002"]}])
+        plan = self.load("plan.json")
+        domain = next(a for a in plan["adaptations"] if a["slide_id"] == "ONT-001")
+        self.assertEqual(domain["proposal"], "use a claims-triage example instead of the shift supervisor")
+        self.run_script("plan_check.py", "approve", "--plan", self.path("plan.json"), "--by", "Tester")
+        self.put("state.json", {"training_id": plan["training_id"], "build_version": "v1",
+                                "plan_hash": self.load("plan.json")["plan_hash"], "days": {}})
+        self.run_script("manifest.py", "--plan", self.path("plan.json"), "--state", self.path("state.json"),
+                        "--by", "Tester", "--out-dir", self.tmp)
+        with open(self.path("2027-02_Acme_beginner_v1_manifest.xlsx"), "rb") as fh:
+            rows = xlsx_io.records(xlsx_io.read_xlsx(fh.read())["Manifest"])
+        ont = next(r for r in rows if r.get("slide_id") == "ONT-001")
+        self.assertEqual(ont["domain_match"], "no")
+        self.assertIn("claims-triage", ont["proposal"])
+        # an alternative that does not exist is a blocking plan error
+        out = self.check_draft([{"item_id": "d1-i01", "slides": ["ONT-001"], "adaptations": [
+            {"slide_id": "ONT-001", "alternative_slide_id": "NOPE-9"}]}], expect=1)
+        self.assertIn("alternative NOPE-9", out)
 
     def build(self, slides_item2=("PIP-002", "PIP-003")):
         self.prepare_index()
@@ -294,7 +352,7 @@ class Pipeline(unittest.TestCase):
                                for e in built["slides"][0]["pageElements"])
         self.assertIn("09:00–09:30  Overview", agenda_text)
         self.assertFalse(built["slides"][0]["slideProperties"]["isSkipped"])
-        # BSCI is still on the client slide: QA must block (cross-client leak)
+        # the layout footer still names the old client: QA must block (cross-client leak)
         out = self.run_script("qa_scan.py", "--plan", self.path("plan.json"), "--state", self.path("state.json"),
                               "--day", "1", "--deck", self.path("built.json"), "--out", self.path("qa.json"),
                               expect=1)
@@ -348,6 +406,7 @@ class Pipeline(unittest.TestCase):
             for el in s["pageElements"]:
                 for te in (el.get("shape") or {}).get("text", {}).get("textElements", []):
                     te["textRun"]["content"] = te["textRun"]["content"].replace("BSCI", "the")
+        built["layouts"] = []  # and the client name in the layout footer
         self.put("built.json", built)
         out = self.run_script("qa_scan.py", "--plan", self.path("plan.json"), "--state", self.path("state.json"),
                               "--day", "1", "--deck", self.path("built.json"), "--out", self.path("qa.json"))

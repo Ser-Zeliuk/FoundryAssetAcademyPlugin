@@ -38,6 +38,7 @@ SLIDE_COLUMNS = [
     "slide_id", "master_object_id", "notes_tag", "position", "title", "summary",
     "slide_type", "level", "depth", "status", "shelf_life", "origin",
     "source_deck", "source_page", "domain_specific", "domain", "domain_replace",
+    "client_refs",
     "variant_group", "variant", "generated", "template_kind", "hidden",
     "contains_screenshots", "screenshots_checked",
     "client_refs_checked", "client_refs_reviewer",
@@ -45,7 +46,7 @@ SLIDE_COLUMNS = [
 ]
 SLIDE_LIST_FIELDS = [
     "topics", "modules", "personas", "foundry_features", "prerequisites",
-    "placeholders", "used_in",
+    "placeholders", "used_in", "client_terms",
 ]
 
 TAB_COLUMNS = {
@@ -293,6 +294,27 @@ def thresholds(snap):
     values = {key: value for key, value, _ in DEFAULT_THRESHOLDS}
     values.update((snap or {}).get("thresholds", {}))
     return values
+
+
+def registry_clients(snap):
+    """term (lowercase) -> client it belongs to, from the seed and the Client registry tab."""
+    clients = {t.lower(): c for t, _, c in SEED_REGISTRY}
+    clients.update({str(r["term"]).lower(): str(r.get("client", "")) for r in (snap or {}).get("client_registry", [])})
+    return clients
+
+
+def foreign_terms(row, client, clients):
+    """Client terms on an index row that belong to a client other than this training's."""
+    own = client.strip().lower()
+    return [t for t in row.get("client_terms", [])
+            if clients.get(t.lower(), "").strip().lower() != own and t.strip().lower() != own]
+
+
+def domain_match(row, domain):
+    """neutral (not domain-bound), yes (same domain as the client) or no."""
+    if not is_yes(row.get("domain_specific")):
+        return "neutral"
+    return "yes" if str(row.get("domain") or "").strip().lower() == (domain or "").strip().lower() else "no"
 
 
 def slides_by_id(snap):

@@ -47,6 +47,17 @@ reviewer sets `valid` in the Sheet (rule I-4).
    - Mark domain-bound content (medtech devices, MDR reportability, a named site, the BSCI container and shift
      story) `domain_specific=yes` with what to replace.
    - Never fill review fields (`last_validated`, `client_refs_checked`, `screenshots_checked`); the script drops them.
+4b. **Client references the registry doesn't know yet.** The script only finds listed terms. Read every slide's
+   text and notes for anything that identifies a client: company and product names, people, sites and plants,
+   internal systems and platforms (e.g. "Stargate", a ServiceNow request flow), project names, real figures,
+   client-specific processes. Add each to that slide's `"client_refs_found": [{"term": "…", "kind":
+   "client|person|site|system|platform|project|data", "client": "<whose>", "where": "text|notes|picture"}]`.
+   Use the exact spelling on the slide; one entry per distinct term.
+4c. **Screenshots.** For slides with pictures (`images > 0` in `extract.json`), look at
+   `read_slide_page_thumbnail` and report names, logos, e-mail addresses or real data you can read in the
+   picture the same way (`"where": "picture"`). Work through them in batches and say how many you checked;
+   if you stop early, say which positions are unchecked. You only *propose*: a person still sets
+   `screenshots_checked` and `client_refs_checked` in the Sheet. Don't mark anything as clean.
 5. `python3 SCRIPTS/index_draft.py --extract WORK/extract/extract.json --drafts WORK/extract/drafts.json --out WORK/extract/Foundry_Slide_Index.xlsx`
    On a re-run, add `--existing <current snapshot>`: reviewed rows are kept,
    matched on `master_object_id` (I-6), and slides gone from the master become `retired`.
@@ -55,9 +66,13 @@ reviewer sets `valid` in the Sheet (rule I-4).
    "Foundry Slide Index". Give the user the link and the new file ID for
    `config/index_sheet_id.txt`. A re-run uploads a new draft for the maintainer to merge;
    never overwrite the live index.
-7. Give the user `cleanup.md`, the maintainer's list for the master: registry hits
-   (sanitise, rule I-7), curation markers to delete, `<client …>` placeholders to convert to `[Client]`
-   tokens, pictures that need a visual check, slides without a `[[XXX-nnn]]` notes tag.
+7. Give the user `cleanup.md`, the maintainer's list for the master: registry hits, client terms on
+   layouts and masters (they reach every slide), curation markers to delete, `<client …>` placeholders to
+   convert to `[Client]` tokens, pictures that need a visual check, slides without a `[[XXX-nnn]]` notes tag.
+   Add the references you found in 4b/4c per slide. Slides marked `client_refs=yes` can't be used in another
+   client's training until a reviewer sanitises them in the master and sets `client_refs=no` with
+   `client_refs_checked` (date + reviewer). New terms you proposed are in the Client registry tab
+   with the note "proposed by /extract": the maintainer confirms or deletes them.
 
 Report the counts, the number of drafted rows, rows without a summary, and the
 fact that every row is a draft awaiting review.

@@ -40,9 +40,11 @@ def registry_terms(path=None):
 
 
 def term_hits(text, terms):
-    hits = []
+    """Registry terms found in text, case-insensitive; spellings that differ only by case count once."""
+    hits, seen = [], set()
     for term in terms:
-        if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text, re.IGNORECASE):
+        if term.lower() not in seen and re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text, re.IGNORECASE):
+            seen.add(term.lower())
             hits.append(term)
     return hits
 
@@ -85,13 +87,27 @@ def extract_slide(slide, position, terms):
     }
 
 
-def cleanup_report(meta, rows):
+def page_hits(meta, terms):
+    """Registry hits on layouts and masters: they reach every slide that uses them."""
+    hits = []
+    for kind, page in meta.get("other_pages", []):
+        for surface, element_id, text in slide_surfaces(page):
+            for term in term_hits(text, terms):
+                hits.append({"term": term, "page": f"{kind} {page['objectId']}", "surface": surface,
+                             "element_id": element_id})
+    return hits
+
+
+def cleanup_report(meta, rows, deck_hits=()):
     lines = [f"# Master cleanup list: {meta.get('title', '')}", "",
              f"Extracted {now_iso()} from presentation `{meta.get('presentationId', '')}` "
              f"(revision `{meta.get('revisionId', '')}`), {len(rows)} slides. "
              "This list is for the maintainer: nothing was changed in the master.", ""]
+    lines += [f"## Client terms on layouts and masters ({len(deck_hits)})", ""]
+    lines += [f"- {h['page']}: {h['term']} in {h['surface']} (element {h['element_id']})" for h in deck_hits]
+    lines.append("")
     sections = [
-        ("Client registry hits (rule I-7: sanitise before the slide is used)",
+        ("Client registry hits (rule I-7: the index marks these client_refs=yes until sanitised)",
          lambda r: [f"{h['term']} in {h['surface']}" for h in r["registry_hits"]]),
         ("Curation markers to move into index fields and delete from the slide",
          lambda r: [f"{m['kind']}: \"{m['text']}\" (element {m['element_id']})" for m in r["markers"]]),
@@ -124,6 +140,8 @@ def main():
     meta, slides = load_presentations(args.chunks)
     terms = registry_terms(args.snapshot)
     rows = [extract_slide(slide, i, terms) for i, slide in enumerate(slides, 1)]
+    deck_hits = page_hits(meta, terms)
+    meta = {k: v for k, v in meta.items() if k != "other_pages"}
 
     counts = {
         "slides": len(rows),
@@ -134,12 +152,14 @@ def main():
         "slides_with_placeholders": sum(1 for r in rows if r["placeholders"]),
         "placeholders": sum(len(r["placeholders"]) for r in rows),
         "slides_with_registry_hits": sum(1 for r in rows if r["registry_hits"]),
+        "layout_master_hits": len(deck_hits),
         "slides_with_pictures": sum(1 for r in rows if r["images"]),
         "slides_with_notes_tag": sum(1 for r in rows if r["notes_tag"]),
     }
-    write_json(args.out, {"presentation": meta, "extracted_at": now_iso(), "counts": counts, "slides": rows})
+    write_json(args.out, {"presentation": meta, "extracted_at": now_iso(), "counts": counts,
+                          "deck_hits": deck_hits, "slides": rows})
     if args.report:
-        atomic_write(args.report, cleanup_report(meta, rows))
+        atomic_write(args.report, cleanup_report(meta, rows, deck_hits))
     for key, value in counts.items():
         print(f"{key}: {value}")
     print(f"extract: {args.out}" + (f", report: {args.report}" if args.report else ""))

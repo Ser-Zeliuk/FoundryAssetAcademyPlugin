@@ -11,6 +11,8 @@ Per item, buckets:
   widened     no topic match, but same module as the item's topics or item words in the
               title/summary; strict=no. Added automatically when strict has fewer than 3 rows.
 Dropped: generated and retired slides, slides whose topics are all excluded.
+Every row carries domain_match (neutral / yes / no against the client's domain) and
+foreign_client_terms (another client's names still on the slide: unusable until sanitised).
 Claude judges every bucket on the summaries (stage 2); a thin strict set is not a gap.
 
 Exit codes: 0 ok, 2 bad input.
@@ -19,19 +21,23 @@ Exit codes: 0 ok, 2 bad input.
 import argparse
 import re
 
-from ftb_common import is_yes, level_rank, load_json_loose, load_snapshot, write_json
+from ftb_common import (domain_match, foreign_terms, is_yes, level_rank, load_json_loose, load_snapshot,
+                        registry_clients, write_json)
 
 COMPACT = ["slide_id", "title", "summary", "slide_type", "level", "depth", "status", "est_minutes",
            "variant_group", "variant", "domain_specific", "domain"]
 STOP = {"and", "the", "of", "to", "in", "for", "with", "a", "an", "on", "intro", "introduction", "basics"}
 
 
-def compact(row, spec_personas, strict=True):
+def compact(row, ctx, strict=True):
     out = {key: row.get(key, "") for key in COMPACT}
     out["topics"] = row.get("topics", [])
     out["strict"] = "yes" if strict else "no"
     personas = {p.lower() for p in row.get("personas", [])}
-    out["persona_overlap"] = "yes" if not spec_personas or not personas or personas & set(spec_personas) else "no"
+    spec_personas = set(ctx["personas"])
+    out["persona_overlap"] = "yes" if not spec_personas or not personas or personas & spec_personas else "no"
+    out["domain_match"] = domain_match(row, ctx["domain"])
+    out["foreign_client_terms"] = foreign_terms(row, ctx["client"], ctx["clients"])
     return out
 
 
@@ -41,6 +47,8 @@ def words(text):
 
 def select(spec, snap, widen_items):
     training = spec["training"]
+    ctx = {"personas": training["personas"], "domain": training["domain"], "client": training["client"],
+           "clients": registry_clients(snap)}
     spec_rank = level_rank(training["level"])
     excluded_topics = set(training["exclude_topics"])
     topic_module = {t["topic_id"]: t.get("module_id") for t in snap.get("topics", [])}
@@ -67,11 +75,11 @@ def select(spec, snap, widen_items):
                 matched_ids.add(row["slide_id"])
                 rank = level_rank(row.get("level"))
                 if str(row.get("depth")).lower() == "backup":
-                    buckets["backup"].append(compact(row, training["personas"]))
+                    buckets["backup"].append(compact(row, ctx))
                 elif rank is not None and spec_rank is not None and rank > spec_rank:
-                    buckets["above_level"].append(compact(row, training["personas"]))
+                    buckets["above_level"].append(compact(row, ctx))
                 else:
-                    buckets["strict"].append(compact(row, training["personas"]))
+                    buckets["strict"].append(compact(row, ctx))
             if len(buckets["strict"]) < 3 or item["item_id"] in widen_items:
                 modules = {topic_module.get(t) for t in wanted} - {None, ""}
                 item_words = words(item["title"] + " " + " ".join(item["topics"]))
@@ -82,7 +90,7 @@ def select(spec, snap, widen_items):
                     text_hit = item_words & words(f"{row.get('title')} {row.get('summary')} "
                                                   + " ".join(row.get("topics", [])))
                     if same_module or text_hit:
-                        buckets["widened"].append(compact(row, training["personas"], strict=False))
+                        buckets["widened"].append(compact(row, ctx, strict=False))
             result[item["item_id"]] = {"title": item["title"], "block": item["block"],
                                        "topic_ids": item["topic_ids"], **buckets}
     return result, dropped, len(pool)
@@ -103,9 +111,12 @@ def main():
     print(f"searched {len(snap['slides'])} slides, pool {pool} "
           f"(dropped generated {dropped['generated']}, retired {dropped['retired']}, excluded {dropped['excluded']})")
     for item_id, found in result.items():
+        rows = [r for key in ("strict", "above_level", "backup", "widened") for r in found[key]]
+        other_domain = sum(1 for r in rows if r["domain_match"] == "no")
+        foreign = sum(1 for r in rows if r["foreign_client_terms"])
         print(f"{item_id} {found['title'][:40]!r}: strict {len(found['strict'])}, "
               f"above_level {len(found['above_level'])}, backup {len(found['backup'])}, "
-              f"widened {len(found['widened'])}")
+              f"widened {len(found['widened'])}; other-domain {other_domain}, other-client refs {foreign}")
     print(f"candidates: {args.out}")
 
 
