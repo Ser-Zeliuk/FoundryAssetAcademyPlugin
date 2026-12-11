@@ -1,0 +1,42 @@
+# Curriculum spec: Claude fills this from the trainer's notes and shows it back for confirmation.
+# Stored in the client's 02_Trainings/<YYYY-MM>_<Client>_<level>/00_Input folder.
+training:
+  client: Acme Insurance          # client name, also allowed in its own decks
+  id: 2027-02_Acme_beginner       # <YYYY-MM>_<Client>_<level>
+  level: beginner                 # beginner | intermediate | advanced
+  personas: [data engineer, business analyst]   # data engineer, app builder, business analyst, admin, executive
+  domain: insurance
+  mini_use_case: Claims triage app over policy and claim objects
+  exclude_topics: []              # topic IDs or words to leave out
+  client_tokens:                  # every token on a selected slide needs a value
+    "[Client]": Acme
+    "[Project]": Claims Triage
+  team: [Serhii Zeliuk, Marc Vendramet]
+
+days:
+  - day: 1
+    date: 2027-02-10
+    title: Foundry basics and pipelines
+    start: "09:00"                # A-4 defaults: 09:00-17:00, lunch 60 min, two 15-min breaks
+    end: "17:00"
+    breaks:
+      - {start: "10:30", minutes: 15, label: Break}
+      - {start: "12:30", minutes: 60, label: Lunch}
+      - {start: "15:00", minutes: 15, label: Break}
+    items:
+      - title: Welcome and Foundry overview
+        topics: [foundry-overview]
+        minutes: 45
+        block: theory             # theory | hands-on | recap | appendix
+        trainer: Serhii Zeliuk
+      - title: Pipeline Builder hands-on
+        topics: [pipeline-builder]
+        minutes: 90
+        block: hands-on
+        trainer: Marc Vendramet
+      - title: Data integration concepts
+        topics: [pipeline-builder, data-lineage]
+        minutes: 60
+        block: theory
+        include_above_level: false  # true lets above-level slides in (D-2)
+        include_backup: false       # true adds this topic's backup slides
