@@ -9,6 +9,7 @@ required:            # must be filled before a slide can be `valid`
   - modules
   - slide_type
   - level
+  - density
   - personas
   - foundry_features
   - domain_specific
@@ -20,6 +21,7 @@ enums:
   status: [draft, changed, valid, review_due, outdated, retired]
   slide_type: [concept, how-to, demo, exercise-intro, divider, agenda, recap, team, backup]
   level: [beginner, intermediate, advanced]
+  density: [low, moderate, high]
   personas: [data-engineer, app-builder, business-analyst, admin, executive]
   shelf_life: [stable, volatile]
   origin: [unit8, cre-derived, palantir-docs]

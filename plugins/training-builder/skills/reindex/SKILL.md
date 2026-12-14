@@ -19,7 +19,11 @@ Run `git status --porcelain library/`. If there are uncommitted changes, show th
 
 Read `presentation_id` from `library/master.yaml`. Run `mkdir -p .tb` first.
 
-- If a Google Slides connector tool that reads a whole presentation is available (for example `read_presentation`), call it for that ID without a field mask, save the full JSON response to `.tb/master.json`, and check it has a `slides` list.
+- If a Google Slides connector tool that reads a whole presentation is available (for example `read_presentation`), call it for that ID with the field mask below (an unmasked read of a large deck is too big), save the JSON to `.tb/master.json`, and check it has a `slides` list. The mask keeps everything `extract.py` reads, including `isSkipped` (hidden slides):
+
+  ```
+  presentationId,title,revisionId,slides(objectId,slideProperties(isSkipped,notesPage(notesProperties.speakerNotesObjectId,pageElements(objectId,shape.text.textElements.textRun.content))),pageElements(objectId,shape(shapeType,placeholder.type,text.textElements.textRun.content),table(rows,columns,tableRows.tableCells.text.textElements.textRun.content),image.contentUrl,line.lineType,video.id,sheetsChart.chartId,elementGroup.children(objectId,shape(shapeType,placeholder.type,text.textElements.textRun.content),table(rows,columns,tableRows.tableCells.text.textElements.textRun.content),image.contentUrl,line.lineType,video.id,sheetsChart.chartId,elementGroup.children(objectId,shape(shapeType,placeholder.type,text.textElements.textRun.content),table(rows,columns),image.contentUrl,line.lineType,video.id,sheetsChart.chartId,elementGroup.children.objectId))))
+  ```
 - Otherwise run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/fetch_presentation.py --id <ID> --out .tb/master.json`. If it fails with a missing OAuth client, show the setup steps from the script's header.
 
 `.tb/` is git-ignored.
@@ -42,11 +46,12 @@ On the very first run every slide is new. With 100+ slides, draft in batches of 
 
 ## 5. Draft headers
 
-Read `references/index-schema.md` first. Then:
+Read `references/index-schema.md` first. `density` is judged from how the slide looks, so you need its picture: use `read_slide_page_thumbnail` for a few slides, or for many export the master as PDF (Drive `download_file_content` with `exportMimeType: application/pdf`, saved to `.tb/master.pdf`; page n is slide n, hidden slides included) and read it 20 pages at a time. Then:
 
-- **`to_draft`:** read the slide file's body and fill every field in the schema. Leave `status: draft`. Do not set `validated_by` or `last_validated`.
+- **`to_draft`:** read the slide file's body and look at the slide, and fill every field in the schema. Leave `status: draft`. Do not set `validated_by` or `last_validated`.
 - **`to_recheck`:** run `git diff -- library/slides/<id>.md` to see what changed in the body. Update only fields the change affects (usually `title`, `summary`, `topics`, `foundry_features`, `est_minutes`, `domain_specific`). Keep fields a person set (`level`, `modules`, `notes`, `slide_id`) unless the change makes them wrong; if so, change them and say why. Leave `status: changed`.
 - **`retired`:** nothing to draft. List them for the maintainer.
+- **`hidden_changed`:** slides hidden or unhidden in the master. `extract.py` already updated `hidden`; nothing to draft. List them for the maintainer.
 
 Never change a slide body. Never set `status: valid` on your own.
 
@@ -62,7 +67,7 @@ Fix every problem in the headers you drafted. Problems in headers a person wrote
 
 ## 7. Review with the maintainer
 
-Summarise: counts, then one line per changed slide saying what changed, then any client-term hits. Offer to walk through drafts one by one. When the maintainer confirms a slide is right, set `status: valid`, `validated_by: <their name>`, `last_validated: <today, YYYY-MM-DD>`. Validate several at once only when they say so explicitly.
+Summarise: counts, then one line per changed slide saying what changed, then slides hidden or unhidden, then any client-term hits. Offer to walk through drafts one by one. When the maintainer confirms a slide is right, set `status: valid`, `validated_by: <their name>`, `last_validated: <today, YYYY-MM-DD>`. Validate several at once only when they say so explicitly.
 
 ## 8. Commit
 
