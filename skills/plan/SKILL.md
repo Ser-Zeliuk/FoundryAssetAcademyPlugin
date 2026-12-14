@@ -10,7 +10,8 @@ Read `../../references/connectors.md` first. `SCRIPTS` = `<plugin root>/scripts`
 Nothing is copied or edited here. /build runs only a plan the trainer approved.
 
 ## 1. Preflight
-Run /verify with `--need-index`. Stop on any FAIL.
+Run /verify. Stop on any FAIL. The index is the latest version /verify loaded (`WORK/index/current.json`); the plan
+is pinned to that version and its release deck.
 
 ## 2. Intake: the spec
 Turn whatever the trainer gave you into `T/curriculum_spec.yaml`, following
@@ -20,9 +21,9 @@ mini use case, exclusions. Fill `client_tokens` for every `[Client]`-style token
 the library uses (`[Client]`, `[Client claims system]`, `[Client sponsor]`, `[Project]`).
 Show the YAML back and get a yes before going on.
 
-`python3 SCRIPTS/spec_check.py T/curriculum_spec.yaml --snapshot WORK/index_snapshot.json --out T/spec.json`
-If it reports topics not in the Topics tab, map each one to topic IDs yourself
-(edit the item's `topics` to IDs) or tell the maintainer to add a synonym, then re-run.
+`python3 SCRIPTS/spec_check.py T/curriculum_spec.yaml --out T/spec.json`
+If it reports topics not in the index, map each one to topic IDs yourself
+(edit the item's `topics` to IDs) or ask a maintainer to add a synonym (/reindex edit), then re-run.
 
 ## 3. Stage 1: filter (script)
 `python3 SCRIPTS/candidates.py --spec T/spec.json --out T/candidates.json`
@@ -36,7 +37,7 @@ slides that fit the minutes, level and personas:
 - **Backup slides:** when a topic needs more depth than the strict slides give (Automate and AIP are typical), ask the
   trainer whether to include that topic's backup slides. If yes, put them in an `appendix` item, not the main flow.
 - **Widen before rating anything missing.** If strict is thin, read `widened`, run
-  `candidates.py --widen <item_id>` and search the whole snapshot's summaries. Rate `covered`, `partial`
+  `candidates.py --widen <item_id>` and search the summaries in `WORK/index/current.json`. Rate `covered`, `partial`
   or `missing` and list the closest slides by ID as `near_misses`. A missing label is not evidence of absence.
 - Use `read_slide_page_thumbnail` only for borderline slides (2 or 3 per plan, not per item).
 - Hands-on items normally get no slides (an exercise intro at most).
@@ -62,7 +63,8 @@ Adaptation proposals go on the item: `"adaptations": [{"slide_id": "ONT-004", "p
 
 ## 5. Checks (script)
 `python3 SCRIPTS/plan_check.py check --draft T/plan_draft.json --spec T/spec.json --verify WORK/verify.json --out T/plan.json`
-Exit 1 = blocking flags (unknown slide, a token without a value, no master identity): fix them and re-run.
+Exit 1 = blocking flags (unknown slide, a token without a value, index not the one /verify checked): fix them and
+re-run.
 Warnings are for the trainer to accept or fix.
 
 ## 6. Present the plan
@@ -71,7 +73,7 @@ planned vs. estimated minutes, rating), then the flags grouped by severity,
 then the gap report (missing/partial items with near-misses), then the
 adaptation list: per other-domain slide, the proposed client-domain example or the alternative slides
 the check listed, then stale slides that get a banner. Ask the trainer to accept, change or drop each proposal.
-State the snapshot date and that index entries still marked draft are unreviewed.
+State the index version the plan is pinned to (`index.version`, e.g. v003).
 
 ## 7. Approval
 Only on the trainer's explicit yes:

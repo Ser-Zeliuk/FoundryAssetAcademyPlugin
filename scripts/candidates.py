@@ -21,7 +21,7 @@ Exit codes: 0 ok, 2 bad input.
 import argparse
 import re
 
-from ftb_common import (domain_match, foreign_terms, is_yes, level_rank, load_json_loose, load_snapshot,
+from ftb_common import (domain_match, foreign_terms, is_yes, level_rank, load_json_loose, load_valid_index,
                         registry_clients, write_json)
 
 COMPACT = ["slide_id", "title", "summary", "slide_type", "level", "depth", "status", "est_minutes",
@@ -99,13 +99,13 @@ def select(spec, snap, widen_items):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--spec", required=True)
-    parser.add_argument("--snapshot")
+    parser.add_argument("--index", help="index version file (default .ftb/index/current.json)")
     parser.add_argument("--widen", action="append", default=[], help="item_id to widen regardless of count")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
     spec = load_json_loose(args.spec)
-    snap = load_snapshot(args.snapshot)
+    snap = load_valid_index(args.index)
     result, dropped, pool = select(spec, snap, set(args.widen))
     write_json(args.out, result)
     print(f"searched {len(snap['slides'])} slides, pool {pool} "

@@ -8,7 +8,7 @@ The manifest points at index entries; it never copies the index. Columns: day,
 position, slide_id, master_object_id, deck_object_id, title, summary, keywords
 (topics), source, status, adaptation needed, minutes. The report follows the
 slide-changer review-log layout: status counts, mapping, replacements, pictures,
-open items. It also prints the Build log row for the index Sheet.
+open items.
 
 Exit codes: 0 ok, 2 bad input.
 """
@@ -16,7 +16,7 @@ Exit codes: 0 ok, 2 bad input.
 import argparse
 import os
 
-from ftb_common import (PLUGIN_ROOT, atomic_write, domain_match, load_json_loose, load_snapshot, now_iso,
+from ftb_common import (PLUGIN_ROOT, atomic_write, domain_match, load_json_loose, load_valid_index, now_iso,
                         slides_by_id)
 from build_requests import deck_order
 from xlsx_io import write_xlsx
@@ -46,14 +46,14 @@ def main():
     parser.add_argument("--plan", required=True)
     parser.add_argument("--state", required=True)
     parser.add_argument("--qa", nargs="*", default=[])
-    parser.add_argument("--snapshot")
+    parser.add_argument("--index", help="index version file (default .ftb/index/current.json)")
     parser.add_argument("--by", required=True, help="who ran the build")
     parser.add_argument("--out-dir", required=True)
     args = parser.parse_args()
 
     plan = load_json_loose(args.plan)
     state = load_json_loose(args.state)
-    snap = load_snapshot(args.snapshot)
+    snap = load_valid_index(args.index)
     index = slides_by_id(snap)
     qa = {q["day"]: q for q in (load_json_loose(p) for p in args.qa)}
     adapt, proposal = {}, {}
@@ -82,7 +82,7 @@ def main():
                          "keywords": ", ".join(row.get("topics", [])), "source": source or "master",
                          "status": entry.get("status") or row.get("status", ""),
                          "domain": row.get("domain", ""), "domain_match": domain_match(row, plan.get("domain")),
-                         "client_refs": ", ".join(row.get("client_terms", [])) or row.get("client_refs", ""),
+                         "client_refs": ", ".join(row.get("client_refs", [])),
                          "adaptation_needed": "; ".join(adapt.get((number, entry["slide_id"]), [])),
                          "proposal": "; ".join(proposal.get((number, entry["slide_id"]), [])),
                          "est_minutes": row.get("est_minutes", ""), "kind": "slide"})
@@ -126,8 +126,9 @@ def main():
     report = template.format(
         training_id=plan["training_id"], build_version=plan["build_version"], built_at=built_at, built_by=args.by,
         plan_hash=plan.get("plan_hash", ""), approved_by=approved.get("by", "?"), approved_at=approved.get("at", "?"),
-        master_id=plan["master"]["id"], master_modified=plan["master"].get("modifiedTime"),
-        snapshot_hash=plan.get("snapshot_hash", ""), snapshot_synced_at=plan.get("snapshot_synced_at", ""),
+        release_deck_id=plan["index"]["release_deck_id"],
+        index_version=f"v{plan['index']['version']:03d}",
+        index_created_at=plan["index"].get("created_at", ""),
         status_line=("**Deliverable** after trainer review." if deliverable else
                      "**Not deliverable**: blocking findings or QA missing (see below)."),
         deck_rows="\n".join(deck_rows),
@@ -146,10 +147,6 @@ def main():
 
     print(f"manifest: {manifest_path} ({len(rows)} rows)")
     print(f"report: {report_path} ({'deliverable' if deliverable else 'NOT deliverable'})")
-    print("Build log row (append to the index Sheet's Build log tab):")
-    print("\t".join([f"{plan['training_id']}_{plan['build_version']}", plan["training_id"], built_at, args.by,
-                     plan.get("plan_hash", ""), str(len(plan["days"])),
-                     "deliverable" if deliverable else "blocked"]))
 
 
 if __name__ == "__main__":

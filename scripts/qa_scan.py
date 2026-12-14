@@ -20,7 +20,7 @@ import re
 import sys
 
 from ftb_common import (EXIT_BAD_INPUT, EXIT_CHECK_FAILED, LEFTOVER_RE, SEED_REGISTRY, fail, load_json_loose,
-                        load_snapshot, now_iso, slides_by_id, write_json)
+                        load_valid_index, now_iso, slides_by_id, write_json)
 from build_requests import deck_order
 from slides_json import image_count, iter_elements, load_presentations, slide_surfaces
 
@@ -90,7 +90,7 @@ def main():
     parser.add_argument("--state", required=True)
     parser.add_argument("--day", type=int, required=True)
     parser.add_argument("--deck", nargs="+", required=True, help="read_presentation result(s) of the built copy")
-    parser.add_argument("--snapshot")
+    parser.add_argument("--index", help="index version file (default .ftb/index/current.json)")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -100,7 +100,7 @@ def main():
     meta, slides = load_presentations(args.deck)
     if meta.get("presentationId") and meta["presentationId"] != recorded:
         fail(EXIT_BAD_INPUT, f"deck {meta['presentationId']} is not the day {args.day} copy {recorded}")
-    findings = scan(plan, args.day, slides, load_snapshot(args.snapshot), meta.get("other_pages", []))
+    findings = scan(plan, args.day, slides, load_valid_index(args.index), meta.get("other_pages", []))
     blocking = sum(1 for f in findings if f["severity"] == "blocking")
     write_json(args.out, {"day": args.day, "presentation_id": recorded, "scanned_at": now_iso(),
                           "slides": len(slides), "deliverable": blocking == 0, "findings": findings})

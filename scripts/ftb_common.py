@@ -1,10 +1,17 @@
 """Shared helpers for the Foundry Training Builder scripts.
 
 Conventions (copied from ku-asset-search):
-- Scripts never touch the network. Connector results arrive as files.
+- Scripts never call Google: connector results arrive as files.
 - Exit codes are a contract: see EXIT_* below.
 - Nothing is written on failure: every output goes through atomic_write.
 - Scripts print counts; they never rank or truncate.
+
+The slide index lives on Google Drive as numbered, never-edited JSON files
+(00_Master Templates/Index/index_v003.json). Each version names the frozen copy
+of the master it describes (00_Master Templates/Releases/Foundry Master v003);
+builds copy that release, never the live master. A version carries everything:
+slides, deck order, modules, topics, client registry, thresholds, Drive folder
+IDs, and a hash over its own content that load_index checks.
 """
 
 import base64
@@ -16,16 +23,21 @@ import re
 import sys
 import tempfile
 
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
 EXIT_OK = 0
-EXIT_CHECK_FAILED = 1   # a check fired (blocking flag, stale snapshot, missing canary)
+EXIT_CHECK_FAILED = 1   # a check fired (blocking flag, invalid index, QA not deliverable)
 EXIT_BAD_INPUT = 2      # input file missing, unreadable or malformed
-EXIT_GUARD = 3          # a safety guard refused (master ID, unrecorded copy, unapproved plan, drift)
+EXIT_GUARD = 3          # a safety guard refused (master ID, unrecorded copy, unapproved plan, changed slides)
+
+INDEX_FORMAT = "ftb-index/1"
+INDEX_FILE_RE = re.compile(r"^index_v(\d{3,})\.json$")
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_DIR = os.path.join(PLUGIN_ROOT, "config")
-BUNDLED_SNAPSHOT = os.path.join(PLUGIN_ROOT, "data", "index_snapshot.json")
-
-CANARY_ID = "__CANARY__"
 
 LEVELS = ["beginner", "intermediate", "advanced"]
 STATUSES = ["draft", "valid", "review due", "outdated", "retired"]
@@ -33,53 +45,49 @@ SLIDE_TYPES = ["concept", "how-to", "demo", "exercise intro", "divider", "recap"
 BLOCKS = ["theory", "hands-on", "recap", "appendix"]
 TEMPLATE_KINDS = ["weekly_agenda", "daily_agenda", "divider", "team", "gap"]
 
-# Scalar columns of the Slides tab, in order. List fields live in the "Slide lists" tab.
-SLIDE_COLUMNS = [
-    "slide_id", "master_object_id", "notes_tag", "position", "title", "summary",
+# Field order of a slide entry in the index file. Position comes from the index's "order" list.
+SLIDE_FIELDS = [
+    "slide_id", "master_object_id", "notes_tag", "content_hash", "title", "summary",
     "slide_type", "level", "depth", "status", "shelf_life", "origin",
-    "source_deck", "source_page", "domain_specific", "domain", "domain_replace",
-    "client_refs",
+    "modules", "topics", "personas", "foundry_features", "prerequisites",
+    "domain_specific", "domain", "domain_replace", "client_refs",
+    "contains_screenshots", "screenshots_checked", "placeholders",
     "variant_group", "variant", "generated", "template_kind", "hidden",
-    "contains_screenshots", "screenshots_checked",
-    "client_refs_checked", "client_refs_reviewer",
-    "last_validated", "validated_by", "est_minutes", "notes",
+    "source_deck", "source_page", "est_minutes",
+    "last_validated", "validated_by", "indexed_at", "retired_at", "used_in", "notes",
 ]
-SLIDE_LIST_FIELDS = [
-    "topics", "modules", "personas", "foundry_features", "prerequisites",
-    "placeholders", "used_in", "client_terms",
-]
-
-TAB_COLUMNS = {
-    "Slides": SLIDE_COLUMNS,
-    "Slide lists": ["slide_id", "field", "value"],
-    "Sources": ["source_id", "title", "drive_file_id", "kind", "origin", "ingested", "note"],
-    "Modules": ["module_id", "name", "status", "description"],
-    "Topics": ["topic_id", "module_id", "label"],
-    "Topic synonyms": ["topic_id", "synonym"],
-    "Client registry": ["term", "kind", "client", "added", "note"],
-    "Thresholds": ["key", "value", "note"],
-    "Build log": ["build_id", "training_id", "built_at", "built_by", "plan_hash", "decks", "status"],
+LIST_FIELDS = {"modules", "topics", "personas", "foundry_features", "prerequisites", "client_refs",
+               "placeholders", "used_in"}
+BOOL_FIELDS = {"domain_specific", "contains_screenshots", "generated", "hidden"}
+ENUMS = {
+    "level": LEVELS,
+    "slide_type": SLIDE_TYPES,
+    "status": STATUSES,
+    "depth": ["core", "bonus", "backup"],
+    "variant": ["presenter", "reference"],
+    "shelf_life": ["stable", "volatile"],
+    "origin": ["Unit8", "Cre-derived", "Palantir docs"],
+    "template_kind": TEMPLATE_KINDS,
 }
 
-DEFAULT_THRESHOLDS = [
-    ("level_above_max_pct", 15, "Warn when more than this % of a day's content slides sit above the level (D-2)"),
-    ("review_months_volatile", 3, "F-1 review interval for volatile slides"),
-    ("review_months_stable", 8, "F-1 review interval for stable slides"),
-    ("snapshot_max_age_days", 7, "/verify fails when the index snapshot is older"),
-    ("time_overrun_tolerance_pct", 10, "D-4 tolerance before warning on minutes"),
-    ("persona_mismatch_pct", 50, "Info when more than this % of an item's slides miss the audience personas"),
-    ("day_start", "09:00", "A-4 default day frame"),
-    ("day_end", "17:00", "A-4 default day frame"),
-    ("lunch_start", "12:30", "A-4 default lunch"),
-    ("lunch_minutes", 60, "A-4 default lunch"),
-    ("break_minutes", 15, "A-4 default short break (two per day)"),
-    ("minutes_concept", 3, "Default est_minutes by slide_type until reviewed"),
-    ("minutes_how-to", 4, ""),
-    ("minutes_demo", 5, ""),
-    ("minutes_exercise intro", 3, ""),
-    ("minutes_recap", 2, ""),
-    ("minutes_divider", 0.5, ""),
-]
+DEFAULT_THRESHOLDS = {
+    "level_above_max_pct": 15,
+    "review_months_volatile": 3,
+    "review_months_stable": 8,
+    "time_overrun_tolerance_pct": 10,
+    "persona_mismatch_pct": 50,
+    "day_start": "09:00",
+    "day_end": "17:00",
+    "lunch_start": "12:30",
+    "lunch_minutes": 60,
+    "break_minutes": 15,
+    "minutes_concept": 3,
+    "minutes_how-to": 4,
+    "minutes_demo": 5,
+    "minutes_exercise intro": 3,
+    "minutes_recap": 2,
+    "minutes_divider": 0.5,
+}
 
 # Seed for the client registry; every term ever seen in a client deck belongs here.
 SEED_REGISTRY = [
@@ -104,6 +112,7 @@ DEFAULT_MODULES = [
 PLACEHOLDER_RE = re.compile(r"\[(?:Client|Project)[^\]]*\]|<client[^>]*>|\{\{[^}]*\}\}", re.IGNORECASE)
 LEFTOVER_RE = re.compile(r"\[Client|\[Project|<client|\{\{", re.IGNORECASE)
 NOTES_TAG_RE = re.compile(r"\[\[([A-Z]{2,5}-\d{2,4})\]\]")
+SLIDE_ID_RE = re.compile(r"^[A-Z]{2,5}-\d{3,4}$|^TMP-\d{3,4}$")
 
 
 def fail(code, message):
@@ -112,37 +121,26 @@ def fail(code, message):
 
 
 def work_dir(sub=None):
-    """Working folder in the trainer's current directory; the plugin cache is read-only."""
+    """Working folder in the current directory; the plugin cache is read-only."""
     base = os.environ.get("FTB_WORK") or os.path.join(os.getcwd(), ".ftb")
     path = os.path.join(base, sub) if sub else base
     os.makedirs(path, exist_ok=True)
     return path
 
 
-def read_config(name):
-    path = os.path.join(CONFIG_DIR, name)
-    if not os.path.exists(path):
-        return ""
-    with open(path, encoding="utf-8") as fh:
-        return fh.read().strip()
+def drive_config():
+    """The one Drive setting the plugin ships with: where the index versions live."""
+    with open(os.path.join(CONFIG_DIR, "drive.json"), encoding="utf-8") as fh:
+        return json.load(fh)
 
 
-def master_id():
-    value = read_config("master_deck_id.txt")
-    if not value:
-        fail(EXIT_BAD_INPUT, "config/master_deck_id.txt is empty")
-    return value
+def index_file(version):
+    return f"index_v{int(version):03d}.json"
 
 
-def drive_folders():
-    raw = read_config("drive_folders.json")
-    return json.loads(raw) if raw else {}
-
-
-def assert_not_master(presentation_id):
-    """Rule D-1: no Slides batch may target the master deck."""
-    if presentation_id.strip() == master_id():
-        fail(EXIT_GUARD, f"refusing to write to the master deck {presentation_id} (rule D-1)")
+def current_index_path():
+    """The index version /verify loaded last; scripts use it unless --index names another."""
+    return os.path.join(work_dir("index"), "current.json")
 
 
 def atomic_write(path, data):
@@ -201,18 +199,6 @@ def unwrap(data):
     return data
 
 
-SPILL_DIRS = [p for p in (os.environ.get("FTB_SPILL"), "/mnt/user-data/tool_results") if p]
-
-
-def newest_spill(pattern):
-    """Newest connector result spilled to disk whose name contains pattern (claude.ai spills large results)."""
-    hits = []
-    for directory in SPILL_DIRS:
-        if os.path.isdir(directory):
-            hits += [os.path.join(directory, n) for n in os.listdir(directory) if pattern in n]
-    return max(hits, key=os.path.getmtime) if hits else None
-
-
 def find_b64(obj, depth=0):
     """Pull a base64 payload out of whatever shape a connector result arrived in (from ku-asset-search sync.py)."""
     if depth > 6:
@@ -244,69 +230,180 @@ def find_b64(obj, depth=0):
     return None
 
 
-def decode_download(path):
-    """Return the bytes of a downloaded xlsx: a raw zip on disk, or base64 inside a connector result."""
+def read_index_document(path):
+    """The index document in a file: the JSON itself, or a download_file_content result carrying it as base64."""
     if not os.path.exists(path):
         fail(EXIT_BAD_INPUT, f"file not found: {path}")
-    with open(path, "rb") as fh:
-        head = fh.read()
-    if head[:2] == b"PK":
-        return head
-    text = head.decode("utf-8", errors="replace")
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
     try:
-        payload = find_b64(json.loads(text))
+        data = json.loads(text)
     except json.JSONDecodeError:
-        payload = text.strip()
-    blob = b""
-    if payload:
-        try:
-            blob = base64.b64decode(payload, validate=False)
-        except (ValueError, TypeError):
-            blob = b""
-    if blob[:2] != b"PK":
-        fail(EXIT_BAD_INPUT, f"no xlsx in {path}. If it came from read_file_content it is truncated text, "
-                             "not a workbook: re-fetch with download_file_content and the xlsx exportMimeType")
-    return blob
+        data = None
+    if isinstance(data, dict) and data.get("format") == INDEX_FORMAT:
+        return data
+    payload = find_b64(data) if data is not None else text.strip()
+    try:
+        doc = json.loads(base64.b64decode(payload or "", validate=False).decode("utf-8"))
+    except (ValueError, TypeError, UnicodeDecodeError):
+        doc = None
+    if not isinstance(doc, dict) or doc.get("format") != INDEX_FORMAT:
+        fail(EXIT_BAD_INPUT, f"no slide index in {path}. Fetch it with download_file_content (never "
+                             "read_file_content, which truncates) and save the result as returned")
+    return doc
 
 
-def snapshot_path():
-    local = os.path.join(work_dir(), "index_snapshot.json")
-    return local if os.path.exists(local) else BUNDLED_SNAPSHOT
+def normalise_row(row):
+    out = {}
+    for field in SLIDE_FIELDS:
+        value = row.get(field)
+        if field in LIST_FIELDS:
+            value = [str(v) for v in (value if isinstance(value, list) else ([value] if value else []))]
+        elif field in BOOL_FIELDS:
+            value = is_yes(value) if value not in (None, "") else False
+        elif isinstance(value, (dt.date, dt.datetime)):
+            value = value.isoformat()
+        elif value is None:
+            value = ""
+        out[field] = value
+    return out
 
 
-def load_snapshot(path=None):
-    path = path or snapshot_path()
-    if not os.path.exists(path):
-        fail(EXIT_BAD_INPUT, f"no index snapshot at {path}; run /verify (index sync) or /extract first")
-    with open(path, encoding="utf-8") as fh:
-        snap = json.load(fh)
-    if not snap.get("canary_ok"):
-        fail(EXIT_CHECK_FAILED, f"snapshot {path} has no canary row: re-sync the index")
+def index_hash(doc):
+    return canonical_hash({k: v for k, v in doc.items() if k != "hash"})
+
+
+def load_index(path=None):
+    """Load one index version into the in-memory index the scripts work on.
+
+    The document's own hash must match: a truncated download or a hand edit fails here."""
+    path = path or current_index_path()
+    doc = read_index_document(path)
+    if doc.get("hash") != index_hash(doc):
+        fail(EXIT_BAD_INPUT, f"{path}: content hash mismatch: the file is truncated or was edited by hand. "
+                             "Re-download it; published versions are never edited")
+    slides = [normalise_row(row) for row in doc.get("slides", [])]
+    position = {sid: i for i, sid in enumerate(doc.get("order", []), 1)}
+    for row in slides:
+        row["position"] = position.get(row["slide_id"], "")
+    slides.sort(key=lambda r: (r["position"] == "", r["position"] or 0, r["slide_id"]))
+    for topic in doc.get("topics", []):
+        topic.setdefault("synonyms", [])
+    return dict(doc, path=path, slides=slides)
+
+
+def index_document(snap):
+    """The JSON document for an in-memory index, with its hash; the inverse of load_index."""
+    doc = {k: v for k, v in snap.items() if k not in ("path", "hash")}
+    doc["format"] = INDEX_FORMAT
+    doc["slides"] = [{k: row[k] for k in SLIDE_FIELDS if not is_blank(row[k])} for row in snap["slides"]]
+    doc["hash"] = index_hash(doc)
+    return doc
+
+
+def is_blank(value):
+    """Left out of the index file; normalise_row restores it on load."""
+    return value is None or value is False or value == "" or value == []
+
+
+def write_index(path, doc):
+    """Index files are compact: they travel through a tool call when published."""
+    atomic_write(path, json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def validate_index(snap):
+    """Schema and consistency problems in the index; an empty list means valid."""
+    problems = []
+    if not str(snap.get("master_deck_id") or "").strip():
+        problems.append("master_deck_id is empty")
+    if snap["slides"] and not (snap.get("release") or {}).get("deck_id"):
+        problems.append("no release deck: an index with slides must name the frozen copy it describes")
+    seen_ids, seen_objects = set(), {}
+    all_ids = {r["slide_id"] for r in snap["slides"]}
+    for row in snap["slides"]:
+        sid = row["slide_id"]
+        if not sid:
+            problems.append(f"slide at position {row.get('position')}: slide_id missing")
+            continue
+        if not SLIDE_ID_RE.match(sid):
+            problems.append(f"{sid}: slide_id must look like PIP-014")
+        if sid in seen_ids:
+            problems.append(f"{sid}: duplicate slide_id")
+        seen_ids.add(sid)
+        oid = row["master_object_id"]
+        if not oid:
+            problems.append(f"{sid}: master_object_id missing")
+        elif oid in seen_objects and row["status"] != "retired":
+            problems.append(f"{sid}: master_object_id {oid} also on {seen_objects[oid]}")
+        if row["status"] != "retired":
+            seen_objects[oid] = sid
+        for field, allowed in ENUMS.items():
+            if row[field] not in ("", None) and row[field] not in allowed:
+                problems.append(f"{sid}: {field}={row[field]!r} not in {allowed}")
+        if row["status"] != "retired" and not row["generated"]:
+            for field in ("title", "level", "slide_type"):
+                if not row[field]:
+                    problems.append(f"{sid}: {field} is required")
+            if not row["topics"]:
+                problems.append(f"{sid}: topics is required")
+        for prereq in row["prerequisites"]:
+            if prereq not in all_ids:
+                problems.append(f"{sid}: prerequisite {prereq} is not in the index")
+    live = {r["slide_id"] for r in snap["slides"] if r["status"] != "retired"}
+    ordered = set(snap.get("order", []))
+    for sid in sorted(live - ordered):
+        problems.append(f"order: {sid} is missing")
+    for sid in sorted(ordered - live):
+        problems.append(f"order: {sid} is not a live slide")
+    topic_ids = {t.get("topic_id") for t in snap.get("topics", [])}
+    for row in snap["slides"]:
+        for topic in row["topics"]:
+            if topic not in topic_ids:
+                problems.append(f"{row['slide_id']}: topic {topic!r} not in the index's topic list")
+    return problems
+
+
+def load_valid_index(path=None):
+    """The index for planning and building; exits when it is invalid."""
+    snap = load_index(path)
+    problems = validate_index(snap)
+    if problems:
+        for problem in problems[:50]:
+            print(f"INVALID: {problem}", file=sys.stderr)
+        fail(EXIT_CHECK_FAILED, f"{len(problems)} index problems in {snap['path']}")
     return snap
 
 
-def snapshot_hash(snap):
-    """Content identity of a snapshot (sync time excluded), recorded in plans for drift detection."""
-    return canonical_hash({k: snap.get(k) for k in ("slides", "topics", "client_registry", "thresholds", "modules")})
+def protected_decks(snap):
+    """Presentation IDs no batch may touch: the live master and every release deck the index history names."""
+    ids = {str(snap.get("master_deck_id") or "").strip(), str((snap.get("release") or {}).get("deck_id") or "")}
+    ids |= {str(r.get("deck_id") or "") for r in snap.get("releases", [])}
+    return {i for i in ids if i}
+
+
+def assert_not_master(presentation_id, snap):
+    """Rule D-1: no Slides batch may target the master deck or a frozen release of it."""
+    if presentation_id.strip() in protected_decks(snap):
+        fail(EXIT_GUARD, f"refusing to write to {presentation_id}: it is the master deck or a release deck (rule D-1)")
 
 
 def thresholds(snap):
-    values = {key: value for key, value, _ in DEFAULT_THRESHOLDS}
-    values.update((snap or {}).get("thresholds", {}))
+    values = dict(DEFAULT_THRESHOLDS)
+    values.update((snap or {}).get("thresholds", {}) or {})
     return values
 
 
 def registry_clients(snap):
-    """term (lowercase) -> client it belongs to, from the seed and the Client registry tab."""
+    """term (lowercase) -> client it belongs to, from the seed and the index's client registry."""
     clients = {t.lower(): c for t, _, c in SEED_REGISTRY}
     clients.update({str(r["term"]).lower(): str(r.get("client", "")) for r in (snap or {}).get("client_registry", [])})
     return clients
 
 
 def foreign_terms(row, client, clients):
-    """Client terms on an index row that belong to a client other than this training's."""
+    """Client references on an index row that belong to a client other than this training's."""
     own = client.strip().lower()
-    return [t for t in row.get("client_terms", [])
+    return [t for t in row.get("client_refs", [])
             if clients.get(t.lower(), "").strip().lower() != own and t.strip().lower() != own]
 
 

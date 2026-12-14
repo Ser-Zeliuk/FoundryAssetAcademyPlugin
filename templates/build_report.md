@@ -1,7 +1,7 @@
 # Build report: {training_id} {build_version}
 
 Built {built_at} by {built_by} from plan `{plan_hash}` (approved by {approved_by} at {approved_at}).
-Master `{master_id}` modified {master_modified}; index snapshot `{snapshot_hash}` synced {snapshot_synced_at}.
+Copied from release deck `{release_deck_id}`, described by slide index {index_version} (published {index_created_at}).
 
 ## Status
 

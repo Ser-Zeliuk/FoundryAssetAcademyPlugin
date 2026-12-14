@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Turn an approved plan into one guarded Slides batchUpdate per day deck.
 
-    # before any copy exists:
-    python3 scripts/build_requests.py precheck --plan plan.json --verify .ftb/verify.json
-    # after each copy_file call (save its result):
+    # before any copy exists, with the index version the plan was made from:
+    python3 scripts/build_requests.py precheck --plan plan.json --index .ftb/index/index_v003.json
+    # after each copy_file(<release deck>) call (save its result):
     python3 scripts/build_requests.py record-copy --plan plan.json --state build_state.json \
         --day 1 --copy-result .ftb/<t>/copy_day1.json [--folder-id <01_Builds/vN id>]
-    # after a fresh masked read of that copy (presentationId,revisionId,slides(objectId,slideProperties(isSkipped))):
+    # after a fresh read of that copy with the text-extraction mask (chunks allowed, in deck order):
     python3 scripts/build_requests.py requests --plan plan.json --state build_state.json --day 1 \
-        --copy-header .ftb/<t>/copy_day1_header.json --verify .ftb/verify.json --out .ftb/<t>/batch_day1.json
+        --copy-read .ftb/<t>/copy_day1_*.json --index .ftb/index/index_v003.json --out .ftb/<t>/batch_day1.json
 
-Guards (exit 3, nothing written): the master's ID (D-1); a presentation ID that
-copy_file did not return in this build; an unapproved or edited-after-approval
-plan; drift (the master was modified, or the index snapshot content changed,
-since the plan was checked); planned slides missing from the copy.
+Day decks are copies of the plan's release deck, the frozen copy of the master
+that its index version describes; edits in the live master never reach a build.
+
+Guards (exit 3, nothing written): the master's or any release deck's ID (D-1); a
+presentation ID that copy_file did not return in this build; an unapproved or
+edited-after-approval plan; an index other than the version the plan was made
+from; a planned slide whose fingerprint in the copy differs from the index (the
+release deck was edited after publishing); planned slides missing from the copy.
+Changes to slides the plan does not use don't matter: they are deleted anyway.
 
 Request order: duplicateObject (agenda/divider templates) -> updateSlideProperties
 (unhide kept slides) -> stale banners -> deleteObject (everything else, templates
@@ -28,9 +33,10 @@ import argparse
 import os
 import sys
 
-from ftb_common import (EXIT_BAD_INPUT, EXIT_GUARD, assert_not_master, fail, load_json_loose, load_snapshot,
-                        master_id, now_iso, snapshot_hash, write_json)
+from ftb_common import (EXIT_BAD_INPUT, EXIT_GUARD, assert_not_master, fail, load_json_loose, load_valid_index,
+                        now_iso, slides_by_id, write_json)
 from plan_check import plan_hash
+from slides_json import content_hash, load_presentations
 
 GENERATED_BLOCKS = ("theory", "hands-on", "recap", "appendix")
 
@@ -47,15 +53,44 @@ def check_approved(plan):
         guard("plan changed after approval: re-check and re-approve it")
 
 
-def check_drift(plan, verify, snap):
-    master = (verify or {}).get("master") or {}
-    if master.get("id") != master_id():
-        guard("verify.json is not for the configured master: run /verify")
-    if master.get("modifiedTime") != plan["master"].get("modifiedTime"):
-        guard(f"plan drift: master modified {master.get('modifiedTime')}, plan was made against "
-              f"{plan['master'].get('modifiedTime')}. Re-run /plan")
-    if snapshot_hash(snap) != plan.get("snapshot_hash"):
-        guard("plan drift: the index snapshot content changed since the plan was checked. Re-run /plan")
+def planned_fingerprints(plan, day_number=None):
+    """master_object_id -> (slide_id, content_hash) for every slide and template the plan (or one day) uses."""
+    found = {}
+    for day in plan["days"]:
+        if day_number is not None and day["day"] != day_number:
+            continue
+        for item in day["items"]:
+            for ref in item["slides"]:
+                found[ref["master_object_id"]] = (ref["slide_id"], ref.get("content_hash", ""))
+    for template in plan.get("templates", {}).values():
+        found[template["master_object_id"]] = (template["slide_id"], template.get("content_hash", ""))
+    return found
+
+
+def check_drift(plan, snap):
+    """The index given is the very version the plan was made from."""
+    pinned = plan["index"]
+    if snap["version"] != pinned["version"] or snap["hash"] != pinned["hash"]:
+        guard(f"the plan was made from index v{pinned['version']:03d} ({pinned['hash']}), this is "
+              f"v{snap['version']:03d} ({snap['hash']}): load the plan's version, or re-run /plan on the new one")
+    if (snap.get("release") or {}).get("deck_id") != pinned["release_deck_id"]:
+        guard("the plan and its index name different release decks")
+    index = slides_by_id(snap)
+    changed = [sid for sid, fingerprint in planned_fingerprints(plan).values()
+               if index.get(sid, {}).get("content_hash") != fingerprint]
+    if changed:
+        guard(f"the index differs from the plan for: {', '.join(sorted(set(changed)))}. Re-run /plan")
+
+
+def check_fingerprints(plan, day_number, slides):
+    """Every planned slide in the fresh copy still has the fingerprint it was indexed with."""
+    by_object = {s["objectId"]: s for s in slides}
+    changed = [sid for oid, (sid, fingerprint) in planned_fingerprints(plan, day_number).items()
+               if oid in by_object and content_hash(by_object[oid]) != fingerprint]
+    if changed:
+        guard(f"slides in the copy differ from index v{plan['index']['version']:03d}: {', '.join(sorted(changed))}. "
+              "The copy was not made from the plan's release deck, or the release deck was edited after "
+              "publishing; a maintainer locks it and runs /reindex, then re-plan")
 
 
 def schedule_lines(day):
@@ -156,21 +191,21 @@ def main():
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("precheck")
     p.add_argument("--plan", required=True)
-    p.add_argument("--verify", required=True)
-    p.add_argument("--snapshot")
+    p.add_argument("--index", required=True, help="the index version file the plan was made from")
     r = sub.add_parser("record-copy")
     r.add_argument("--plan", required=True)
     r.add_argument("--state", required=True)
     r.add_argument("--day", type=int, required=True)
     r.add_argument("--copy-result", required=True, help="saved copy_file result")
     r.add_argument("--folder-id", help="the 01_Builds/vN folder the copy went into")
+    r.add_argument("--index", required=True)
     q = sub.add_parser("requests")
     q.add_argument("--plan", required=True)
     q.add_argument("--state", required=True)
     q.add_argument("--day", type=int, required=True)
-    q.add_argument("--copy-header", required=True, help="fresh read_presentation of the copy")
-    q.add_argument("--verify", required=True)
-    q.add_argument("--snapshot")
+    q.add_argument("--copy-read", nargs="+", required=True,
+                   help="fresh read_presentation of the copy with the text mask (chunks in deck order)")
+    q.add_argument("--index", required=True)
     q.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -178,12 +213,13 @@ def main():
     check_approved(plan)
 
     if args.cmd == "precheck":
-        check_drift(plan, load_json_loose(args.verify), load_snapshot(args.snapshot))
+        check_drift(plan, load_valid_index(args.index))
         for day in plan["days"]:
             order = deck_order(plan, day["day"])
             generated = sum(1 for e in order if e["kind"] == "generated")
             print(f"day {day['day']}: {len(order)} slides ({generated} generated)")
-        print("precheck: OK, plan approved and no drift")
+        print(f"precheck: OK, plan approved; copy the release deck {plan['index']['release_deck_id']} "
+              f"(index v{plan['index']['version']:03d}) once per day")
         return
 
     if args.cmd == "record-copy":
@@ -191,7 +227,7 @@ def main():
         copy_id = copy.get("id") or copy.get("fileId")
         if not copy_id:
             fail(EXIT_BAD_INPUT, f"{args.copy_result} has no file id: save the raw copy_file result")
-        assert_not_master(copy_id)
+        assert_not_master(copy_id, load_valid_index(args.index))
         if copy.get("mimeType") not in (None, "application/vnd.google-apps.presentation"):
             fail(EXIT_BAD_INPUT, f"copy is {copy.get('mimeType')}, not Google Slides")
         fresh = {"training_id": plan["training_id"], "build_version": plan["build_version"],
@@ -206,19 +242,23 @@ def main():
         print(f"recorded day {args.day} copy {copy_id}")
         return
 
-    check_drift(plan, load_json_loose(args.verify), load_snapshot(args.snapshot))
+    snap = load_valid_index(args.index)
+    check_drift(plan, snap)
     state = load_json_loose(args.state)
     if state.get("plan_hash") != plan["plan_hash"]:
         guard("build_state.json belongs to another plan")
     recorded = (state.get("days") or {}).get(str(args.day), {}).get("presentation_id")
-    header = load_json_loose(args.copy_header)
-    target = header.get("presentationId", "")
-    assert_not_master(target)
+    meta, slides = load_presentations(args.copy_read)
+    header = {"presentationId": meta.get("presentationId", ""), "revisionId": meta.get("revisionId"),
+              "slides": slides}
+    target = header["presentationId"]
+    assert_not_master(target, snap)
     if not recorded or target != recorded:
         guard(f"presentation {target} is not the copy recorded for day {args.day} ({recorded}); "
               "builds only write to IDs returned by copy_file")
     if not header.get("revisionId"):
-        fail(EXIT_BAD_INPUT, "copy header has no revisionId: read it with fields presentationId,revisionId,slides")
+        fail(EXIT_BAD_INPUT, "copy read has no revisionId: include presentationId,revisionId in the field mask")
+    check_fingerprints(plan, args.day, slides)
 
     order, requests = build_requests(plan, args.day, header)
     batch = {"presentationId": target, "requests": requests,

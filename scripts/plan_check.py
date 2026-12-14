@@ -11,9 +11,10 @@ adaptation proposals for slides whose example does not fit the client:
   "adaptations": [{"slide_id": "ONT-004", "proposal": "use a claims-triage example
                    instead of the manufacturing shift story", "alternative_slide_id": "ONT-009"}]
 Nothing is rewritten: proposals go to the trainer's adaptation list and the manifest.
-Slides still carrying another client's terms (client_terms) block the plan (I-7). `check` merges in
-the spec (titles, times, minutes), the index facts per slide, the master and
-snapshot identity (for drift), and the flags. `approve` refuses a plan with
+Slides still carrying another client's terms (client_refs) block the plan (I-7). `check` merges in
+the spec (titles, times, minutes), the index facts per slide including its content_hash
+(/build refuses a slide whose fingerprint differs), the index version it was made from (/build copies
+that version's release deck), and the flags. `approve` refuses a plan with
 blocking flags and stamps approved_by/at and plan_hash; /build executes only that.
 
 Exit codes: 0 ok, 1 blocking flags (plan still written so the report can be read),
@@ -24,8 +25,8 @@ import argparse
 import sys
 
 from ftb_common import (EXIT_BAD_INPUT, EXIT_CHECK_FAILED, canonical_hash, domain_match, effective_status, fail,
-                        foreign_terms, is_yes, level_rank, registry_clients, load_json_loose, load_snapshot, master_id, now_iso, slides_by_id, snapshot_hash, thresholds,
-                        write_json)
+                        foreign_terms, is_yes, level_rank, load_json_loose, load_valid_index, now_iso,
+                        registry_clients, slides_by_id, thresholds, write_json)
 
 CONTENT_TYPES_EXCLUDED = {"divider", "agenda", "title", "team"}
 
@@ -56,6 +57,7 @@ def templates_in(snap):
         kind = row.get("template_kind")
         if kind and is_yes(row.get("generated")) and str(row.get("status")).lower() != "retired":
             found.setdefault(kind, {"slide_id": row["slide_id"], "master_object_id": row["master_object_id"],
+                                    "content_hash": row.get("content_hash", ""),
                                     "placeholders": row.get("placeholders", [])})
     return found
 
@@ -121,6 +123,7 @@ def check(draft, spec, snap, verify):
                 seen.add(slide_id)
                 status = effective_status(row, limits)
                 refs.append({"slide_id": slide_id, "master_object_id": row["master_object_id"],
+                             "content_hash": row.get("content_hash", ""),
                              "title": row.get("title", ""), "est_minutes": minutes(row, limits),
                              "status": status, "banner": status in ("review due", "outdated")})
                 deck_order.append((number, slide_id))
@@ -193,7 +196,7 @@ def check(draft, spec, snap, verify):
                               "visible banner (D-5)", number, item_id, slide_id)
                     adaptations.append({"slide_id": slide_id, "day": number, "kind": "stale",
                                         "what": f"status {ref['status']}: review before delivery"})
-                if str(row.get("status")).lower() == "draft" or not str(row.get("client_refs_checked") or "").strip():
+                if str(row.get("status")).lower() == "draft":
                     unreviewed.append(slide_id)
                 if is_yes(row.get("contains_screenshots")) and not str(row.get("screenshots_checked") or "").strip():
                     unchecked_pics.append(slide_id)
@@ -243,8 +246,8 @@ def check(draft, spec, snap, verify):
             flags.add("warning", "level_mismatch", f"day {number}: {above}/{content} content slides above "
                       f"level (max {limits['level_above_max_pct']}%)", number)
         if unreviewed:
-            flags.add("warning", "unreviewed_entry", f"day {number}: {len(unreviewed)} slides are draft or have no "
-                      f"client-reference check: {', '.join(unreviewed)}", number)
+            flags.add("warning", "unreviewed_entry", f"day {number}: {len(unreviewed)} slides are still draft: "
+                      f"{', '.join(unreviewed)}", number)
         if unchecked_pics:
             flags.add("warning", "unchecked_screenshot", f"day {number}: {len(unchecked_pics)} slides with "
                       f"pictures have no visual check: {', '.join(unchecked_pics)}", number)
@@ -257,7 +260,7 @@ def check(draft, spec, snap, verify):
     for kind in sorted(needed - set(templates)):
         flags.add("warning", "missing_template", f"no {kind} template slide in the index; the build skips it")
 
-    master = (verify or {}).get("master") or {}
+    verified = (verify or {}).get("index") or {}
     plan = {
         "plan_version": 1,
         "training_id": draft.get("training_id") or training.get("id") or "",
@@ -269,10 +272,9 @@ def check(draft, spec, snap, verify):
         "client_tokens": tokens,
         "team": training["team"],
         "spec_hash": spec["spec_hash"],
-        "snapshot_synced_at": snap["synced_at"],
-        "snapshot_hash": snapshot_hash(snap),
-        "master": {"id": master_id(), "modifiedTime": master.get("modifiedTime"),
-                   "revisionId": master.get("revisionId")},
+        "index": {"version": snap["version"], "hash": snap["hash"], "created_at": snap["created_at"],
+                  "release_deck_id": (snap.get("release") or {}).get("deck_id", ""),
+                  "master_deck_id": snap["master_deck_id"]},
         "templates": templates,
         "checked_at": now_iso(),
         "days": days,
@@ -281,9 +283,12 @@ def check(draft, spec, snap, verify):
         "summary": {s: flags.count(s) for s in ("blocking", "warning", "info")},
         "approved": None,
     }
-    if not master.get("modifiedTime"):
-        flags.add("blocking", "plan_drift", "no master identity recorded: run /verify first")
-        plan["summary"]["blocking"] = flags.count("blocking")
+    if verified.get("hash") != snap["hash"]:
+        flags.add("blocking", "plan_drift", f"/verify checked index v{verified.get('version', '?')}, this is "
+                  f"v{snap['version']:03d}: run /verify, then plan again")
+    if not (snap.get("release") or {}).get("deck_id"):
+        flags.add("blocking", "plan_drift", "the index has no release deck: a maintainer runs /reindex")
+    plan["summary"]["blocking"] = flags.count("blocking")
     return plan
 
 
@@ -298,7 +303,7 @@ def main():
     c.add_argument("--draft", required=True)
     c.add_argument("--spec", required=True)
     c.add_argument("--verify", required=True, help=".ftb/verify.json from verify_env.py")
-    c.add_argument("--snapshot")
+    c.add_argument("--index", help="index version file (default .ftb/index/current.json)")
     c.add_argument("--out", required=True)
     a = sub.add_parser("approve")
     a.add_argument("--plan", required=True)
@@ -306,7 +311,7 @@ def main():
     args = parser.parse_args()
 
     if args.cmd == "check":
-        plan = check(load_json_loose(args.draft), load_json_loose(args.spec), load_snapshot(args.snapshot),
+        plan = check(load_json_loose(args.draft), load_json_loose(args.spec), load_valid_index(args.index),
                      load_json_loose(args.verify))
         write_json(args.out, plan)
         for flag in plan["flags"]:

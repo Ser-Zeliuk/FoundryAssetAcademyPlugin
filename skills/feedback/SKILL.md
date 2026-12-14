@@ -13,5 +13,5 @@ Tell the user that feedback is planned for Phase 5. Planned flow:
 3. Harvest: diff the delivered deck against the master on shared object IDs, and propose text fixes back to
    the master, re-sanitised, for the maintainer.
 
-Meanwhile: the trainer records confirmations directly in the index Sheet (Slides tab:
-`last_validated`, `validated_by`, `notes`; Slide lists tab: a `used_in` row).
+Meanwhile: the trainer sends confirmations to a maintainer, who records `last_validated`, `notes` and
+`used_in` as a new index version with /reindex (field edits).

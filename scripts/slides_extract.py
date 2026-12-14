@@ -6,7 +6,8 @@
     python3 scripts/slides_extract.py .ftb/extract/chunk_*.json \
         --out .ftb/extract/extract.json --report .ftb/extract/cleanup.md
 
-Per slide: object ID, position, title, text, speaker notes, notes_tag ([[PIP-014]]),
+Per slide: object ID, position, content_hash (fingerprint used by /reindex and /build),
+title, text, speaker notes, notes_tag ([[PIP-014]]),
 curation markers left on the slide ("used", "ID n"/"ID new-n", "Backup"),
 placeholders, client-registry hits per surface, picture count, hidden flag.
 It reads only; the cleanup report lists what a maintainer must fix in the master.
@@ -15,13 +16,13 @@ Exit codes: 0 ok, 2 bad input.
 """
 
 import argparse
-import json
 import os
 import re
 
-from ftb_common import (NOTES_TAG_RE, PLACEHOLDER_RE, SEED_REGISTRY, now_iso, snapshot_path, atomic_write,
-                        write_json)
-from slides_json import image_count, is_hidden, load_presentations, notes_text, slide_surfaces, slide_title
+from ftb_common import (NOTES_TAG_RE, PLACEHOLDER_RE, SEED_REGISTRY, atomic_write, current_index_path, load_index,
+                        now_iso, write_json)
+from slides_json import (content_hash, image_count, is_hidden, load_presentations, notes_text, slide_surfaces,
+                         slide_title)
 
 USED_RE = re.compile(r"^\W*used\W*$", re.IGNORECASE)
 BACKUP_RE = re.compile(r"\bbackup\b", re.IGNORECASE)
@@ -31,11 +32,9 @@ SHORT = 30  # a marker is a short element; longer text that merely mentions "bac
 
 def registry_terms(path=None):
     terms = {term: (kind, client) for term, kind, client in SEED_REGISTRY}
-    path = path or snapshot_path()
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as fh:
-            for row in json.load(fh).get("client_registry", []):
-                terms[str(row["term"])] = (row.get("kind", ""), row.get("client", ""))
+    path = path or current_index_path()
+    for row in load_index(path).get("client_registry", []) if os.path.exists(path) else []:
+        terms[str(row["term"])] = (row.get("kind", ""), row.get("client", ""))
     return terms
 
 
@@ -75,6 +74,7 @@ def extract_slide(slide, position, terms):
     return {
         "position": position,
         "master_object_id": slide["objectId"],
+        "content_hash": content_hash(slide),
         "title": slide_title(slide),
         "text": "\n".join(body),
         "notes": notes,
@@ -134,11 +134,11 @@ def main():
     parser.add_argument("chunks", nargs="+", help="read_presentation results, in deck order")
     parser.add_argument("--out", required=True)
     parser.add_argument("--report", help="write the maintainer cleanup list (markdown)")
-    parser.add_argument("--snapshot", help="snapshot whose client registry to scan against")
+    parser.add_argument("--index", help="index whose client registry to scan against (default .ftb/index/current.json)")
     args = parser.parse_args()
 
     meta, slides = load_presentations(args.chunks)
-    terms = registry_terms(args.snapshot)
+    terms = registry_terms(args.index)
     rows = [extract_slide(slide, i, terms) for i, slide in enumerate(slides, 1)]
     deck_hits = page_hits(meta, terms)
     meta = {k: v for k, v in meta.items() if k != "other_pages"}

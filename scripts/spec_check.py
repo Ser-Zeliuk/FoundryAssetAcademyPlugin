@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a curriculum spec (YAML) and lay out each day's timetable.
 
-    python3 scripts/spec_check.py curriculum_spec.yaml [--snapshot .ftb/index_snapshot.json] \
+    python3 scripts/spec_check.py curriculum_spec.yaml [--index .ftb/index/current.json] \
         --out .ftb/<training>/spec.json
 
 Output: the normalised spec with item IDs (d1-i01 …), computed start/end per item
@@ -13,10 +13,11 @@ Exit codes: 0 ok (warnings allowed), 2 bad input.
 """
 
 import argparse
-import json
+import os
 import sys
 
-from ftb_common import (BLOCKS, EXIT_BAD_INPUT, LEVELS, canonical_hash, fail, thresholds, write_json)
+from ftb_common import (BLOCKS, EXIT_BAD_INPUT, LEVELS, canonical_hash, current_index_path, fail, load_index,
+                        thresholds, write_json)
 
 try:
     import yaml
@@ -146,7 +147,7 @@ def normalise(raw, snap):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("spec")
-    parser.add_argument("--snapshot", help="index snapshot, to resolve topics and read thresholds")
+    parser.add_argument("--index", help="index, to resolve topics and read thresholds (default .ftb/index/current.json)")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
     if yaml is None:
@@ -156,10 +157,8 @@ def main():
             raw = yaml.safe_load(fh)
     except (OSError, yaml.YAMLError) as exc:
         fail(EXIT_BAD_INPUT, f"cannot read {args.spec}: {exc}")
-    snap = None
-    if args.snapshot:
-        with open(args.snapshot, encoding="utf-8") as fh:
-            snap = json.load(fh)
+    path = args.index or current_index_path()
+    snap = load_index(path) if os.path.exists(path) else None
     spec, errors = normalise(raw or {}, snap)
     if errors:
         for error in errors:

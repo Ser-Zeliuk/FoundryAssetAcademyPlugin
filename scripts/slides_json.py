@@ -6,7 +6,7 @@ description), hyperlinks. Groups are walked recursively. Chart labels live in
 the linked Sheet and are not visible here; pictures are counted, not read.
 """
 
-from ftb_common import EXIT_BAD_INPUT, fail, load_json_loose
+from ftb_common import EXIT_BAD_INPUT, canonical_hash, fail, load_json_loose
 
 
 def load_presentations(paths):
@@ -124,3 +124,24 @@ def image_count(slide):
 
 def is_hidden(slide):
     return bool((slide.get("slideProperties") or {}).get("isSkipped"))
+
+
+def content_hash(slide):
+    """Fingerprint of what a slide says: element IDs, all text surfaces, picture identity and size, notes.
+
+    Moving or restyling a box does not change it; editing text, notes, alt text or links, adding or
+    removing an element, or swapping a picture for one of another size does. A picture replaced in
+    place at the same size is not detected (the Slides API exposes no stable image fingerprint).
+    Computed only from fields in the text-extraction mask, so extract and build reads agree.
+    """
+    parts = []
+    for el in iter_elements(slide.get("pageElements")):
+        entry = [el.get("objectId", "")]
+        entry += [f"{surface}:{' '.join(text.split())}" for surface, text in element_surfaces(el)]
+        if "image" in el:
+            size = el.get("size") or {}
+            entry.append("image:%s:%s" % ((size.get("width") or {}).get("magnitude"),
+                                          (size.get("height") or {}).get("magnitude")))
+        parts.append(entry)
+    parts.append(["notes", " ".join(notes_text(slide).split())])
+    return canonical_hash(parts)

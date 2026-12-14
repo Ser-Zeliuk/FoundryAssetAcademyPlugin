@@ -18,7 +18,8 @@ Spec: "Foundry Academy Training Builder Specification (Draft v0.1)", Google Doc 
 
 | Topic | Decision |
 | --- | --- |
-| Index storage | Google Sheet is the source of truth; a JSON snapshot is committed to this repo at each sync, for diffs |
+| Index storage | **Changed Dec 11:** Google Drive, versioned. Each version is a locked JSON file `00_Master Templates/Index/index_vNNN.json` (slides, order, modules, topics, client registry, thresholds, folder IDs, self-hash) with a readable Doc "Slide index vNNN", and names a frozen, locked deck copy `Releases/Foundry Master vNNN`. Published files are never edited: re-index, field edits and reverts each publish a new version after one maintainer's review in chat. No index Sheet, no index in git |
+| Plugin repo | **Changed Dec 11:** code only, in `unit8co/foundry-academy-assets` (org repo). It carries one Drive ID, the Index folder (`config/drive.json`); index changes never need a plugin release |
 | Building decks | Drive `copy_file` the whole master per training day, then Slides `deleteObject` for unselected slides. A Drive copy keeps slide object IDs |
 | Masters | One master deck for all modules. Revisit at about 800 to 1,000 slides (file size, editor speed) |
 | Curriculum spec | YAML that Claude writes from the trainer's notes, shown back for confirmation, stored in the client's `00_Input` |
@@ -30,21 +31,22 @@ Open questions: who maintains content (TBD); whether slides from the advanced cl
 
 ## Design rules
 
-- **Claude proposes, scripts execute.** `/plan` writes `plan.json` (spec hash, index snapshot date, master revision, ordered slides per day, flags). `/build` executes only a saved, approved plan.
-- **Never edit the master (D-1).** Trainers are viewers on the master folder; the build script refuses any Slides batch whose presentation ID is the master's; builds only touch the ID returned by `copy_file`.
+- **Claude proposes, scripts execute.** `/plan` writes `plan.json` (spec hash, the index version and release deck it is pinned to, ordered slides per day with their fingerprints, flags). `/build` executes only a saved, approved plan.
+- **Never edit the master (D-1).** Trainers are viewers on the master folder; the build script refuses any Slides batch whose presentation ID is the master's or a release deck's; builds only touch the ID returned by `copy_file`.
+- **Builds copy the release, not the live master.** Day decks are copies of the plan's frozen release deck, so unpublished master edits never reach a client and old plans stay buildable.
 - **Guarded writes.** Every Slides batch carries `requiredRevisionId` from a fresh read, except batches of only `replaceAllText`.
 - **Clean the master once.** Client references are removed at ingestion. Builds only fill placeholders and scan against the client term registry as a safety net.
 - **The index is read at build time, not the deck.** Stage 1 filters in a script (module, level, persona, status); stage 2 Claude judges on summaries; stage 3 looks at thumbnails of borderline slides only.
 - **No vector search.** About 100 to 130 tokens per index row; whole-index reads stay comfortable to about 500 slides, filtered reads to a few thousand.
-- **Config lives in the Sheet, not in code:** modules, topics with synonyms, client registry, thresholds, review intervals. Content changes never need a plugin release; only logic changes do.
-- **Fail fast.** `/verify` runs first: connectors present, snapshot age and canary row, master reachable, master revision.
+- **Config lives in the index version, not in code:** master deck ID, Drive folders, modules, topics with synonyms, client registry, thresholds. Content changes never need a plugin release; only logic changes do.
+- **Re-index only what changed, and review before publishing.** Each slide has a `content_hash` fingerprint. `/reindex` (a maintainer, after editing the master, triggered by hand) copies the master to a release deck, diffs it against the latest version, confirms the changed-slide list with the maintainer, drafts only added and edited slides, retires removed ones, shows the field-level report, and publishes only on a yes. `/build` refuses a planned slide whose fingerprint in the copy differs from the index.
+- **Fail fast.** `/verify` runs first: index pulled and valid, connectors present, master reachable, master changed since the last re-index (note).
 
 ## Patterns copied from the team's plugins
 
 From `ku-asset-search`:
 - All Drive access through the built-in Google Drive connector. Scripts never touch the network; no OAuth, client library or service account.
-- Index refresh = `download_file_content` with xlsx export, then a sync script. Never `read_file_content` (it truncated 315 rows to 98 with no marker). Never csv (drops all tabs but the first).
-- A canary row appended last, checked on every load.
+- Never `read_file_content` for data that must be complete (in ku-asset-search it truncated 315 rows to 98 with no marker): the index is fetched with `download_file_content` and checked against its own hash.
 - Scripts never rank or truncate; they print counts. Widen before rating anything "missing".
 - Blank review fields mean unchecked, not clean.
 - Exit codes as a contract; nothing written on failure; no script named after a stdlib module (`inspect.py` once broke every xlsx parse).
@@ -95,13 +97,13 @@ Source decks to ingest (prefer .pptx over PDF; the slide-changer gets notes and 
 
 ## Index fields to add to the spec's 17
 
-`master_object_id` (primary key), `notes_tag` (`[[PIP-014]]` first line of speaker notes, fallback key), `variant_group` + `variant` (presenter/reference), `depth` (core/bonus/backup), `generated`, `placeholders`, `contains_screenshots` (+ check date), `client_refs_checked` (date + reviewer), `source_deck` (file ID + page), `used_in` (build IDs), `est_minutes` (required for content slides). Index Sheet tabs: Slides, Sources, Modules, Topics (with synonyms), Client registry, Thresholds, Build log. Keep one value per cell; put list fields in their own tabs.
+`master_object_id` (primary key), `notes_tag` (`[[PIP-014]]` first line of speaker notes, fallback key), `variant_group` + `variant` (presenter/reference), `depth` (core/bonus/backup), `generated`, `placeholders`, `contains_screenshots` (+ check date), `client_refs_checked` (date + reviewer), `source_deck` (file ID + page), `used_in` (build IDs), `est_minutes` (required for content slides). Also `content_hash` (fingerprint) and `client_refs` (list of client terms; non-empty blocks the slide for other clients). Stored in the index version file (empty fields left out); the maintainer's review at /reindex replaces per-row review fields.
 
 ## Drive layout (planned)
 
 ```
 Foundry Training Assets/              (under 22_Palantir Foundry Academy)
-  00_Master Templates/                Master deck, index Sheet, spec template   (trainers: view only)
+  00_Master Templates/                Master deck, spec template   (trainers: view only)
   01_Ingestion/Inbox                  shortcuts to source decks (restricted)
   01_Ingestion/Converted              slide-changer outputs + review logs
   02_Trainings/<YYYY-MM>_<Client>_<level>/
@@ -111,10 +113,10 @@ Foundry Training Assets/              (under 22_Palantir Foundry Academy)
 
 ## Checks run by /plan and after /build
 
-Blocking: client term found; leftover placeholder (`[Client`, `<client`, `{{`); plan drift (master revision or snapshot changed since the plan).
+Blocking: client term found; leftover placeholder (`[Client`, `<client`, `{{`); a planned slide changed since indexing (fingerprint), or its index entry changed since the plan.
 Warning: level mismatch (above-level slide without opt-in, or >15% above level per day); topic missing or partial; missing prerequisite; time overrun; stale content (banner); unreviewed entry; wrong-domain example; unchecked screenshot; duplicate variant.
 Info: persona mismatch.
-Thresholds live in the Thresholds tab.
+Thresholds live in the index version (`thresholds`); change them with a /reindex field edit.
 
 ## Build phases
 
@@ -126,4 +128,4 @@ Thresholds live in the Thresholds tab.
 5. Freshness and feedback (about 3 days): review dates (3 months volatile, 8 months stable), `/feedback`, harvest edits back to master.
 6. Optional hosted executor (DemoHub / MCP) only if people without Claude need it.
 
-Scale limits: Claude whole-index reads about 500 slides (then filter first); single master about 800 to 1,000 slides; one maintainer's review load about 1,000 to 1,500 slides; the Sheet itself well past 10,000 rows.
+Scale limits: Claude whole-index reads about 500 slides (then filter first); single master about 800 to 1,000 slides; one maintainer's review load about 1,000 to 1,500 slides; the index file goes through one `create_file` call when published (about 1 KB per slide), so split it per module past about 500 slides.
