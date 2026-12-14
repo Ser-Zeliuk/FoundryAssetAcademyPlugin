@@ -5,8 +5,10 @@ Usage:
     python3 extract.py --presentation master.json --library library/
 
 Writes one file per slide, library/slides/<objectId>.md, and library/deck.yaml
-(slide order + master revision). Existing headers are kept; only bodies are
-rewritten. Slides that left the master are NOT deleted here: reindex.py marks
+(slide order + master revision). Existing headers are kept; only bodies and the
+script-owned `hidden` field (the slide is skipped in the master) are rewritten.
+Hiding or unhiding a slide does not change its body, so it never makes a slide
+`changed`. Slides that left the master are NOT deleted here: reindex.py marks
 them retired, so their history stays traceable.
 
 The input can come from the Google Slides connector (read_presentation) or from
@@ -98,6 +100,19 @@ def render(slide: dict, position: int) -> tuple[str, str]:
     return title, "\n".join(lines)
 
 
+def with_hidden(header: dict, hidden: bool) -> dict:
+    """Return the header with `hidden` set, placed right after `status`."""
+    out = {}
+    for key, value in header.items():
+        if key == "hidden":
+            continue
+        out[key] = value
+        if key == "status":
+            out["hidden"] = hidden
+    out.setdefault("hidden", hidden)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--presentation", required=True, help="presentations.get JSON file")
@@ -120,28 +135,30 @@ def main() -> int:
             print(f"ERROR: slide at position {pos} has no objectId", file=sys.stderr)
             return 2
         title, body = render(slide, pos)
-        rendered.append((oid, pos, title, body))
+        hidden = bool((slide.get("slideProperties") or {}).get("isSkipped"))
+        rendered.append((oid, pos, title, body, hidden))
 
     # All input checked: now write.
     out_dir.mkdir(parents=True, exist_ok=True)
     written = 0
-    for oid, pos, title, body in rendered:
+    for oid, pos, title, body, hidden in rendered:
         path = out_dir / f"{oid}.md"
-        header = slidefile.read(path)[0] if path.exists() else {}
-        if path.exists() and slidefile.read(path)[1].strip() == body.strip():
+        header, old_body = slidefile.read(path) if path.exists() else ({}, None)
+        if old_body is not None and old_body.strip() == body.strip() and header.get("hidden") == hidden:
             continue
-        slidefile.write(path, header, body)
+        slidefile.write(path, with_hidden(header, hidden), body)
         written += 1
 
     deck = {
         "presentation_id": pres.get("presentationId"),
         "title": pres.get("title"),
         "revision_id": pres.get("revisionId"),
-        "slides": [{"id": oid, "position": pos, "title": title} for oid, pos, title, _ in rendered],
+        "slides": [{"id": oid, "position": pos, "title": title, "hidden": hidden}
+                   for oid, pos, title, _, hidden in rendered],
     }
     (lib / "deck.yaml").write_text(yaml.safe_dump(deck, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
     print(f"extracted {len(rendered)} slides from '{pres.get('title')}' (revision {pres.get('revisionId')}); "
-          f"{written} slide files written or updated")
+          f"{sum(r[4] for r in rendered)} hidden; {written} slide files written or updated")
     return 0
 
 

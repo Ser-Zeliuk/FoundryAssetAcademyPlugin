@@ -13,6 +13,9 @@ Groups every slide in deck.yaml or slides/ into:
   unchanged  body identical                     -> untouched
   retired    file exists but slide left master  -> status retired
 
+Slides hidden or unhidden in the master since the last commit are listed under
+`hidden_changed`; that alone does not change their status.
+
 The report lists the slides Claude must draft (new) or re-check (changed). The
 script never ranks, drops or drafts anything itself.
 
@@ -36,11 +39,12 @@ def git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
 
 
-def committed_body(repo: Path, rel: str) -> str | None:
+def committed(repo: Path, rel: str) -> tuple[dict, str] | None:
+    """(header, body) of the slide file in HEAD, or None if it was never committed."""
     res = git("show", f"HEAD:{rel}", cwd=repo)
     if res.returncode != 0:
         return None
-    return slidefile.split(res.stdout)[1]
+    return slidefile.split(res.stdout)
 
 
 def load_terms(lib: Path) -> list[str]:
@@ -127,18 +131,24 @@ def main() -> int:
         return 1 if problems else 0
 
     groups = {"new": [], "changed": [], "unchanged": [], "retired": []}
+    hidden_changed = []
     for oid in deck_ids:
         path = lib / "slides" / f"{oid}.md"
         rel = path.relative_to(repo).as_posix()
         header, body = slidefile.read(path)
-        old = committed_body(repo, rel)
+        old = committed(repo, rel)
         if old is None:
             groups["new"].append(oid)
             if not args.dry_run:
-                header.setdefault("master_object_id", oid)
-                header["status"] = header.get("status") or "draft"
+                header = {"master_object_id": header.get("master_object_id") or oid,
+                          "status": header.get("status") or "draft",
+                          **{k: v for k, v in header.items() if k not in ("master_object_id", "status")}}
                 slidefile.write(path, header, body)
-        elif old.strip() != body.strip() or header.get("status") == "retired":
+            continue
+        old_header, old_body = old
+        if "hidden" in old_header and old_header["hidden"] != header.get("hidden"):
+            hidden_changed.append(oid)
+        if old_body.strip() != body.strip() or header.get("status") == "retired":
             groups["changed"].append(oid)
             if not args.dry_run:
                 header["status"] = "changed"
@@ -175,12 +185,15 @@ def main() -> int:
         "to_draft": groups["new"] + undrafted,
         "to_recheck": groups["changed"],
         "retired": groups["retired"],
+        "hidden_changed": hidden_changed,
         "pending_review": pending_review,
         "client_term_hits": term_hits(lib, groups["new"] + groups["changed"], load_terms(lib)),
         "dry_run": args.dry_run,
     }
     print(f"# {report['slides_in_master']} slides in master; "
           + ", ".join(f"{k} {v}" for k, v in report["counts"].items())
+          + f"; {sum(1 for s in deck.get('slides', []) if s.get('hidden'))} hidden"
+          + (f"; {len(hidden_changed)} hidden or unhidden" if hidden_changed else "")
           + (f"; {len(undrafted)} unchanged but never drafted" if undrafted else ""))
     print(json.dumps(report, indent=2))
     return 0

@@ -11,8 +11,9 @@ A slide file looks like:
     ## Title
     ...
 
-The header belongs to people and Claude. The body belongs to extract.py and is
-overwritten on every extraction.
+The header belongs to people and Claude, except three fields the scripts set:
+`master_object_id`, `status` (draft/changed/retired) and `hidden`. The body
+belongs to extract.py and is overwritten on every extraction.
 """
 from __future__ import annotations
 
