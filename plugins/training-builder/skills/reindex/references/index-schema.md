@@ -13,10 +13,10 @@ Every slide file's YAML header. Allowed values come from `library/config/schema.
 | `modules` | list | Claude, checked by maintainer | Module IDs from `library/config/modules.yaml`. A slide can be in several. |
 | `slide_type` | enum | Claude | `concept`, `how-to`, `demo`, `exercise-intro`, `divider`, `agenda`, `recap`, `team`, `backup`. |
 | `level` | enum | Claude, checked by maintainer | `beginner`, `intermediate`, `advanced`. |
-| `personas` | list | Claude | `data-engineer`, `app-builder`, `business-analyst`, `admin`, `executive`. |
+| `personas` | list | Claude | `data-engineer`, `app-builder`, `business-analyst`, `admin`, `executive`. General slides (intro, agenda, team, platform overview) list all five. |
 | `foundry_features` | list | Claude | Foundry apps or UI shown or explained: `Pipeline Builder`, `Workshop`, `AIP Logic`. |
 | `domain_specific` | string | Claude | `no`, or `yes: <domain>: <what to replace>`, e.g. `yes: medtech: device, part and material examples`. |
-| `shelf_life` | enum | Claude | `volatile` if it shows UI, feature names, prices or model names; else `stable`. |
+| `shelf_life` | enum | Claude | `volatile` only if it shows UI screenshots, prices or AI model names; else `stable`. Naming Foundry features doesn't make a slide volatile. |
 | `origin` | enum | Claude | `unit8`, `cre-derived`, `palantir-docs`. If unsure, `unit8` and say so in `notes`. |
 | `est_minutes` | number | Claude | Minutes to present. Rough guide: divider or agenda 0.5, concept 2 to 4, dense reference slide 4 to 6, demo intro 1. |
 | `prerequisites` | list | Claude, optional | `slide_id`s a participant should have seen first. |

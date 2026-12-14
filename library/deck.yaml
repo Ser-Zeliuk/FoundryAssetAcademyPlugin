@@ -1,0 +1,450 @@
+presentation_id: 1RYh2ap7IPIcDbvY4JuHVgnXVIgCKdChpjtkm8C1bu1g
+title: MASTER_Nov26_BSci_Foundry_Training_Unit8_v2
+revision_id: 9DcsOZ3lD9wS8g
+slides:
+- id: h2c46f667e1a56812_1_783
+  position: 1
+  title: Fixes to done
+- id: h2c46f667e1a56812_1_5554
+  position: 2
+  title: 'Day 1 agenda: full day'
+- id: h2c46f667e1a56812_1_5608
+  position: 3
+  title: 'Day 2 agenda: full day'
+- id: h2c46f667e1a56812_1_5665
+  position: 4
+  title: 'Day 3 agenda: full day'
+- id: h2c46f667e1a56812_1_5728
+  position: 5
+  title: 'Day 4 agenda: full day'
+- id: p1
+  position: 6
+  title: 'Day 1: Training Intro'
+- id: h2c46f667e1a56812_1_401
+  position: 7
+  title: Boston Scientific Foundry trainings - Your Unit8 team
+- id: p2
+  position: 8
+  title: 'Day 1 overview: theory sessions'
+- id: p3
+  position: 9
+  title: Intro
+- id: h2c46f667e1a56812_1_808
+  position: 10
+  title: 'Why we are here: Frontier AI can already do far more than we envision'
+- id: h2c46f667e1a56812_1_905
+  position: 11
+  title: 'AI Capability progression: from reporting to AI-enabled operations'
+- id: h2c46f667e1a56812_1_7092
+  position: 12
+  title: Foundry takes data to operational decisions in three layers
+- id: SLIDES_API64238807_0
+  position: 13
+  title: The Ontology models decisions, so each action improves the next
+- id: SLIDES_API2094225372_0
+  position: 14
+  title: 'The Ontology: an operating model of the enterprise'
+- id: SLIDES_API1836042758_0
+  position: 15
+  title: 'The Ontology: an operating model of the enterprise,
+
+    not just a data layer'
+- id: h2c46f667e1a56812_1_950
+  position: 16
+  title: 'Palantir Foundry & AIP: A platform for End-to-end solutions'
+- id: SLIDES_API141283526_0
+  position: 17
+  title: The data layer turns raw sources into trusted, versioned data
+- id: SLIDES_API911764197_0
+  position: 18
+  title: The Ontology gives the enterprise one shared language
+- id: h2c46f667e1a56812_1_7109
+  position: 19
+  title: Workshop apps let business users explore data and act on it
+- id: h9ad3c5bfd03bf03_1_0
+  position: 20
+  title: Data tools feed the Ontology, which powers apps and AI
+- id: h9ad3c5bfd03bf03_2_0
+  position: 21
+  title: Lineage traces objects and apps back to their source datasets
+- id: h2c46f667e1a56812_1_877
+  position: 22
+  title: 'Training objectives: build skills, and rethink what is possible'
+- id: p7
+  position: 23
+  title: Data Connection Brings external data into Foundry
+- id: p8
+  position: 24
+  title: 'Demo: platform overview + what we will achieve'
+- id: p9
+  position: 25
+  title: 'TH2 agenda: platform overview + what we will achieve'
+- id: p10
+  position: 26
+  title: Code Repositories provides production-grade development inside Foundry
+- id: p11
+  position: 27
+  title: 'Environment segregation: managing the software development lifecycle in Foundry'
+- id: p12
+  position: 28
+  title: 'Theory: data engineering'
+- id: p13
+  position: 29
+  title: 'TH3 agenda: data engineering'
+- id: p14
+  position: 30
+  title: Pipeline Builder creates pipeline workflows for data integration and transformation
+- id: SLIDES_API1109800490_0
+  position: 31
+  title: Pipeline Builder creates pipeline workflows for data integration and transformation
+- id: SLIDES_API664324351_0
+  position: 32
+  title: Code Repositories build pipelines in Python when Pipeline Builder is not enough
+- id: h4c40dd20de7f241b_0_0
+  position: 33
+  title: 'AI Capability progression: from reporting to AI-enabled operations'
+- id: SLIDES_API1357787152_0
+  position: 34
+  title: Start transforms on lightweight Polars; move to Spark only for very large data
+- id: p16
+  position: 35
+  title: 'Demo: builds, schedules, data quality'
+- id: p17
+  position: 36
+  title: 'TH4 agenda: builds, schedules, data quality'
+- id: p18
+  position: 37
+  title: Data lineage keeps pipelines transparent and auditable
+- id: SLIDES_API1382913493_0
+  position: 38
+  title: Branches, incremental builds and expectations keep pipelines safe and fast
+- id: p19
+  position: 39
+  title: 'Day 2: Ontology and Decision-Centred Applications'
+- id: p21
+  position: 40
+  title: 'Theory: the Ontology'
+- id: p22
+  position: 41
+  title: 'TH5 agenda: the Ontology'
+- id: p26
+  position: 42
+  title: Ontology System
+- id: SLIDES_API18049243_0
+  position: 43
+  title: 'Ontology: turning datasets into a digital twin of the business'
+- id: p23
+  position: 44
+  title: 'Ontology: turning datasets into a digital twin of the business'
+- id: SLIDES_API1746512962_0
+  position: 45
+  title: How objects and links represent real-world business entities
+- id: p24
+  position: 46
+  title: How objects and links represent real-world business entities
+- id: SLIDES_API1009710700_0
+  position: 47
+  title: How actions and functions operationalize decisions
+- id: p25
+  position: 48
+  title: How actions and functions operationalize decisions
+- id: p44
+  position: 49
+  title: Ontology Functions
+- id: p27
+  position: 50
+  title: Datasets vs Object Types
+- id: p28
+  position: 51
+  title: “Indexing is the inverting of a table to make searching more efficient.”
+- id: p39
+  position: 52
+  title: 'Theory: Workshop apps'
+- id: p40
+  position: 53
+  title: 'TH6 agenda: Workshop apps'
+- id: p41
+  position: 54
+  title: 'Introducing Workshop: a low-code development for operational applications'
+- id: SLIDES_API1764729601_0
+  position: 55
+  title: 'Introducing Workshop: a low-code development for operational applications'
+- id: p42
+  position: 56
+  title: 'Demo: function-based actions and workshop variables'
+- id: p43
+  position: 57
+  title: 'TH7 agenda: function-based actions and workshop variables'
+- id: p45
+  position: 58
+  title: Use functions in the platform - Workshop
+- id: p47
+  position: 59
+  title: 'Day 3 overview: theory sessions'
+- id: p48
+  position: 60
+  title: 'Theory: Automates'
+- id: p49
+  position: 61
+  title: 'TH8 agenda: Automates'
+- id: p50
+  position: 62
+  title: Automate runs effects when an Ontology condition is met
+- id: p51
+  position: 63
+  title: Small batches and fallback effects keep automations reliable
+- id: p53
+  position: 64
+  title: Execution mode sets speed and the risk of effects colliding
+- id: p56
+  position: 65
+  title: 'Theory: AIP Logic'
+- id: p57
+  position: 66
+  title: 'TH9 agenda: AIP Logic'
+- id: p58
+  position: 67
+  title: AIP brings unstructured data into Foundry pipelines and apps
+- id: p60
+  position: 68
+  title: AIP Logic builds LLM-backed functions without code
+- id: p46
+  position: 69
+  title: 'Day 3: Read-Write Workflows, AIP, and AI Reasoning'
+- id: h89f65f87fb83a5a_1_43
+  position: 70
+  title: Where we are, where we are going
+- id: h89f65f87fb83a5a_1_0
+  position: 71
+  title: Where we are, where we are going
+- id: SLIDES_API1052034353_0
+  position: 72
+  title: AIP Logic builds LLM-backed functions without code
+- id: SLIDES_API1261130485_0
+  position: 73
+  title: The system prompt sets the rules, the task prompt is job-specific
+- id: p62
+  position: 74
+  title: AIP Evals tests LLM-backed functions before they go live
+- id: p65
+  position: 75
+  title: 'Day 4: AI FDE'
+- id: p69
+  position: 76
+  title: The GenAI Terminology in a Nutshell
+- id: p70
+  position: 77
+  title: What is Agentic AI and how does it fit with AI FDE?
+- id: SLIDES_API1112949097_0
+  position: 78
+  title: Agents plan and act toward a goal; AI FDE brings this into Foundry
+- id: h1081b7156aa7fea5_2_0
+  position: 79
+  title: AI FDE
+- id: h1081b7156aa7fea5_2_80
+  position: 80
+  title: Closed-loop execution
+- id: h1081b7156aa7fea5_2_128
+  position: 81
+  title: Where AI FDE fits in Foundry
+- id: h1081b7156aa7fea5_2_156
+  position: 82
+  title: Data Integration
+- id: h1081b7156aa7fea5_2_209
+  position: 83
+  title: Agent capabilities
+- id: h1081b7156aa7fea5_2_274
+  position: 84
+  title: Access the application
+- id: h1081b7156aa7fea5_2_305
+  position: 85
+  title: Manage context
+- id: h1081b7156aa7fea5_2_340
+  position: 86
+  title: Choose the mode and capabilities
+- id: h1081b7156aa7fea5_2_372
+  position: 87
+  title: Permissions and approval
+- id: h1081b7156aa7fea5_2_408
+  position: 88
+  title: 100+ models, one platform
+- id: h1081b7156aa7fea5_2_440
+  position: 89
+  title: Efficient prompting
+- id: h1081b7156aa7fea5_2_492
+  position: 90
+  title: Always verify before production
+- id: SLIDES_API1112949097_50
+  position: 91
+  title: You steer AI FDE, and the higher the impact, the tighter the loop
+- id: p71
+  position: 92
+  title: How do tokenization and attention mechanism shape model behaviour and cost?
+- id: p72
+  position: 93
+  title: Understanding Human-in-the-Loop (HITL) with AI FDE
+- id: h2c46f667e1a56812_1_6573
+  position: 94
+  title: Capstone projects
+- id: h2c46f667e1a56812_1_6582
+  position: 95
+  title: 'How the capstone works: from a real problem to a first prototype'
+- id: h2c46f667e1a56812_1_6618
+  position: 96
+  title: 'Capstone use case canvas: scope your mini use case'
+- id: h2c46f667e1a56812_1_4322
+  position: 97
+  title: What is Palantir AIP?
+- id: SLIDES_API1168584269_0
+  position: 98
+  title: AIP connects AI models to Foundry data and operations
+- id: h2c46f667e1a56812_1_4357
+  position: 99
+  title: What tooling is relevant for AIP and for what are they used?
+- id: h2c46f667e1a56812_1_4364
+  position: 100
+  title: How does it all work together in the context of a medtech use case?
+- id: h2c46f667e1a56812_1_4434
+  position: 101
+  title: Frontline Productivity with Palantir AIP Assist, Custom Docs and Code Assist
+- id: h2c46f667e1a56812_1_4464
+  position: 102
+  title: Code generation in Foundry
+- id: h2c46f667e1a56812_1_4486
+  position: 103
+  title: Ad-Hoc intelligence with AIP Threads
+- id: h2c46f667e1a56812_1_4520
+  position: 104
+  title: Focus AIP Threads
+- id: h2c46f667e1a56812_1_4557
+  position: 105
+  title: Palantir’s Approach on providing out-of-the-box Agents
+- id: h2c46f667e1a56812_1_4570
+  position: 106
+  title: 'Palantir Foundry AI-FDE: Integrated Agentic Development'
+- id: h2c46f667e1a56812_1_4587
+  position: 107
+  title: Custom AI Development and Integration
+- id: h2c46f667e1a56812_1_4606
+  position: 108
+  title: 'Palantir MCP: Accelerating Autonomous AI via High-Fidelity Enterprise Context'
+- id: p73
+  position: 109
+  title: Thank you
+- id: p74
+  position: 110
+  title: Appendix
+- id: p75
+  position: 111
+  title: Appendix contents
+- id: p76
+  position: 112
+  title: How does GenAI actually work?
+- id: p77
+  position: 113
+  title: Roles and governance slides below, not sure yet where to put
+- id: p78
+  position: 114
+  title: Who sees what in the pipeline
+- id: p79
+  position: 115
+  title: Overview of the primitives
+- id: p80
+  position: 116
+  title: Project-level access
+- id: p81
+  position: 117
+  title: Object & Property Security Policies
+- id: p82
+  position: 118
+  title: Demo - AI & AIP Usage
+- id: p83
+  position: 119
+  title: Markings and Restricted Views
+- id: p84
+  position: 120
+  title: Cipher
+- id: p85
+  position: 121
+  title: 'Discretionary Access Controls: Roles & Permissions'
+- id: p86
+  position: 122
+  title: 'Discretionary Access Controls: Roles & Permissions'
+- id: p87
+  position: 123
+  title: Which primitive to choose?
+- id: p88
+  position: 124
+  title: 'Mandatory Access Controls: Markings'
+- id: p89
+  position: 125
+  title: Managing Markings
+- id: p90
+  position: 126
+  title: Applying Markings
+- id: p91
+  position: 127
+  title: 'Mandatory Access Controls: Markings'
+- id: h2c46f667e1a56812_1_2503
+  position: 128
+  title: Appendix
+- id: h2c46f667e1a56812_1_2511
+  position: 129
+  title: Appendix contents
+- id: h2c46f667e1a56812_1_2611
+  position: 130
+  title: Palantir Foundry Refresher
+- id: h2c46f667e1a56812_1_2628
+  position: 131
+  title: 'Palantir Foundry Refresher: Three principal components'
+- id: h2c46f667e1a56812_1_2661
+  position: 132
+  title: '[Live Demo Placeholder]'
+- id: h2c46f667e1a56812_1_2716
+  position: 133
+  title: AIP Logic – No-code AI-powered Functions
+- id: h2c46f667e1a56812_1_2754
+  position: 134
+  title: Deep Dive AIP Logic
+- id: h2c46f667e1a56812_1_2807
+  position: 135
+  title: Deep Dive AIP Logic Block – Use an LLM
+- id: h2c46f667e1a56812_1_2850
+  position: 136
+  title: AIP Document Intelligence – No-code AI-powered Functions
+- id: h2c46f667e1a56812_1_2888
+  position: 137
+  title: Deep Dive AIP Document Intelligence
+- id: h2c46f667e1a56812_1_2912
+  position: 138
+  title: From Functions to Agents
+- id: h2c46f667e1a56812_1_2956
+  position: 139
+  title: AIP Chatbot Studio Configuration
+- id: h2c46f667e1a56812_1_3007
+  position: 140
+  title: The Workflow Automation – Foundry Automate
+- id: h2c46f667e1a56812_1_3032
+  position: 141
+  title: Configure Automate Triggers and Effects
+- id: h2c46f667e1a56812_1_3068
+  position: 142
+  title: Operationalizing Process Intelligence
+- id: h2c46f667e1a56812_1_3090
+  position: 143
+  title: Machinery Process
+- id: h2c46f667e1a56812_1_3105
+  position: 144
+  title: 'Two major governance capabilities: AIP Evals and Observability'
+- id: h2c46f667e1a56812_1_3158
+  position: 145
+  title: AIP Evals contains a suite of integrated evaluation tools
+- id: h2c46f667e1a56812_1_3207
+  position: 146
+  title: 'Closing the loop: From evaluation to improvement'
+- id: h2c46f667e1a56812_1_3245
+  position: 147
+  title: AIP Observability provides traceability, quality, and governance capabilities
+- id: h2c46f667e1a56812_1_3281
+  position: 148
+  title: South of Ontology LLM Usage

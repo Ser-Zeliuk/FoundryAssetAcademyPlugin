@@ -1,4 +1,5 @@
 # Modules from the spec (Draft v0.1). Add, rename or retire here; slides keep their module IDs.
+M0: Introduction and platform overview (training intro, team, why Foundry, architecture overviews)
 M1: Foundry basics and data pipelines
 M2: Ontology and Workshop apps
 M3: AIP and Automate

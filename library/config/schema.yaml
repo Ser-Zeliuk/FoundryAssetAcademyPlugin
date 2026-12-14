@@ -23,10 +23,11 @@ enums:
   personas: [data-engineer, app-builder, business-analyst, admin, executive]
   shelf_life: [stable, volatile]
   origin: [unit8, cre-derived, palantir-docs]
-  modules: [M1, M2, M3, M4, M5, M6, M7]
+  modules: [M0, M1, M2, M3, M4, M5, M6, M7]
 
 # slide_id prefix per module, e.g. PIP-014
 id_prefixes:
+  M0: INT
   M1: PIP
   M2: ONT
   M3: AIP
