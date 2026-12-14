@@ -17,7 +17,7 @@ Run `git status --porcelain library/`. If there are uncommitted changes, show th
 
 ## 2. Get the master as JSON
 
-Read `presentation_id` from `library/master.yaml`.
+Read `presentation_id` from `library/master.yaml`. Run `mkdir -p .tb` first.
 
 - If a Google Slides connector tool that reads a whole presentation is available (for example `read_presentation`), call it for that ID without a field mask, save the full JSON response to `.tb/master.json`, and check it has a `slides` list.
 - Otherwise run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/fetch_presentation.py --id <ID> --out .tb/master.json`. If it fails with a missing OAuth client, show the setup steps from the script's header.

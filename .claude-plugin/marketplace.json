@@ -1,0 +1,13 @@
+{
+  "name": "foundry-training-builder",
+  "owner": { "name": "Unit8" },
+  "plugins": [
+    {
+      "name": "training-builder",
+      "source": "./plugins/training-builder",
+      "description": "Foundry Academy Training Builder: index the master deck as one file per slide and re-index it after the master changes.",
+      "version": "0.1.0",
+      "authors": [{ "name": "Serhii Zeliuk" }]
+    }
+  ]
+}

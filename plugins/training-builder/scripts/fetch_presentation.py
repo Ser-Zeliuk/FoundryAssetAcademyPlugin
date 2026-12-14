@@ -65,6 +65,7 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001 - report any setup/API problem plainly
         print(f"ERROR: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(pres), encoding="utf-8")
     print(f"saved '{pres.get('title')}' ({len(pres.get('slides', []))} slides, revision {pres.get('revisionId')}) to {args.out}")
     return 0
