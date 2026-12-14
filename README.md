@@ -42,6 +42,16 @@ Because every slide is a text file in git, a re-index is a diff: after the maste
    - the Google Slides connector, if your Claude Code session has it, or
    - a one-time read-only Google login: follow the setup in `scripts/fetch_presentation.py`.
 
+### Plugin zip for Claude desktop
+
+Desktop wants a zip with `.claude-plugin/plugin.json` at its top, so zip the plugin folder, not the repository. Build it from git (committed files only; no `__MACOSX`, `.DS_Store` or `__pycache__`):
+
+```
+git archive --format=zip -o training-builder.zip HEAD:plugins/training-builder
+```
+
+Don't zip from Finder: it adds `__MACOSX/` entries and can store paths twice. The plugin holds only the tools; the index stays in `library/`, so run it in a session opened on this repository.
+
 ## Use
 
 In Claude Code, ask: **"re-index the master"** (or run `/training-builder:reindex`). Claude will:
