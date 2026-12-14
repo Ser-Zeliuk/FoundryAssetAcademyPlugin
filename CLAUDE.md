@@ -37,7 +37,7 @@ Not yet: releases, units, `/plan`, `/build`, ingestion, trainer features. Don't 
 
 ## Key IDs
 
-- Working master: `15F2RKCrq2Iql3D8hi9UsaajC-8IfJB6e_woWrdxhutY` (MASTER_Nov26_BSci_Foundry_Training_Unit8_v2, 148 slides). v1 `1JIgzlgAAl9vnuGfWzKcwXJiZtmt4jUpte3V8K2Rx1Xk` is to be archived.
+- Working master: `1RYh2ap7IPIcDbvY4JuHVgnXVIgCKdChpjtkm8C1bu1g` (MASTER_Nov26_BSci_Foundry_Training_Unit8_v2, 148 slides; copied Dec 14 into its permanent folder). The earlier copy `15F2RKCrq2Iql3D8hi9UsaajC-8IfJB6e_woWrdxhutY` is no longer the master. v1 `1JIgzlgAAl9vnuGfWzKcwXJiZtmt4jUpte3V8K2Rx1Xk` is to be archived.
 - Advanced (CRe) .pptx sources: folder `1Vq7hILx0bgmlJJOvaKqWmOH-9MAmjB3a`. BSCI Day PDFs and AI FDE material: folder `1OFg8wFy4nWmpgtmJ9KHz1qxhGAcwornv`.
 
 ## Known content issues in the master (to clean in the baseline)
