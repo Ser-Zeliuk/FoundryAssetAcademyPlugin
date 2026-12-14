@@ -1,0 +1,36 @@
+# Index schema for slide headers. reindex.py --check validates against this file.
+# Change vocabularies here, not in the plugin code.
+
+required:            # must be filled before a slide can be `valid`
+  - slide_id
+  - title
+  - summary
+  - topics
+  - modules
+  - slide_type
+  - level
+  - personas
+  - foundry_features
+  - domain_specific
+  - shelf_life
+  - origin
+  - est_minutes
+
+enums:
+  status: [draft, changed, valid, review_due, outdated, retired]
+  slide_type: [concept, how-to, demo, exercise-intro, divider, agenda, recap, team, backup]
+  level: [beginner, intermediate, advanced]
+  personas: [data-engineer, app-builder, business-analyst, admin, executive]
+  shelf_life: [stable, volatile]
+  origin: [unit8, cre-derived, palantir-docs]
+  modules: [M1, M2, M3, M4, M5, M6, M7]
+
+# slide_id prefix per module, e.g. PIP-014
+id_prefixes:
+  M1: PIP
+  M2: ONT
+  M3: AIP
+  M4: GOV
+  M5: CON
+  M6: QUI
+  M7: PRO

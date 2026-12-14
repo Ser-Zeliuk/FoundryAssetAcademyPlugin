@@ -1,7 +1,0 @@
-{
-  "name": "foundry-training-builder",
-  "version": "0.0.1",
-  "description": "Builds client-specific Palantir Foundry training decks from the indexed master slide library: plan as a dry run, then copy-and-prune through the Google Drive and Slides connectors.",
-  "author": { "name": "Serhii Zeliuk" },
-  "keywords": ["foundry", "training", "google-slides", "unit8"]
-}

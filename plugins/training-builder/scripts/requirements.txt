@@ -1,0 +1,4 @@
+pyyaml>=6
+# Only needed for fetch_presentation.py (Google login on your machine):
+google-api-python-client>=2
+google-auth-oauthlib>=1

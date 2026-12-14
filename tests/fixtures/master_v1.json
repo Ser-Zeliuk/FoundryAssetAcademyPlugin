@@ -1,0 +1,319 @@
+{
+ "presentationId": "TESTDECK",
+ "title": "Test master",
+ "revisionId": "rev1",
+ "slides": [
+  {
+   "objectId": "gA",
+   "pageElements": [
+    {
+     "objectId": "gA_t",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Foundry takes data to decisions in three layers\n"
+         }
+        }
+       ]
+      },
+      "placeholder": {
+       "type": "TITLE"
+      }
+     }
+    },
+    {
+     "objectId": "gA_b",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Interface, Ontology and Data layers.\n"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "slideProperties": {
+    "notesPage": {
+     "notesProperties": {
+      "speakerNotesObjectId": "gA_n"
+     },
+     "pageElements": [
+      {
+       "objectId": "gA_n",
+       "shape": {
+        "text": {
+         "textElements": [
+          {
+           "paragraphMarker": {}
+          },
+          {
+           "textRun": {
+            "content": "Start with the big picture.\n"
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "objectId": "gB",
+   "pageElements": [
+    {
+     "objectId": "gB_t",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Pipeline Builder creates pipeline workflows\n"
+         }
+        }
+       ]
+      },
+      "placeholder": {
+       "type": "TITLE"
+      }
+     }
+    },
+    {
+     "objectId": "gB_b",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Inputs, transform, preview, deliver, outputs.\n"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "objectId": "gB_tbl",
+     "table": {
+      "rows": 2,
+      "columns": 2,
+      "tableRows": [
+       {
+        "tableCells": [
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "Step"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "What"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "tableCells": [
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "Join"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "Combine datasets"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "objectId": "gB_img",
+     "image": {
+      "contentUrl": "https://example/signed?x=1"
+     }
+    }
+   ],
+   "slideProperties": {
+    "notesPage": {
+     "notesProperties": {
+      "speakerNotesObjectId": "gB_n"
+     },
+     "pageElements": [
+      {
+       "objectId": "gB_n",
+       "shape": {
+        "text": {
+         "textElements": [
+          {
+           "paragraphMarker": {}
+          },
+          {
+           "textRun": {
+            "content": "\n"
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "objectId": "gC",
+   "pageElements": [
+    {
+     "objectId": "gC_t",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Boston Scientific Foundry trainings - your team\n"
+         }
+        }
+       ]
+      },
+      "placeholder": {
+       "type": "TITLE"
+      }
+     }
+    },
+    {
+     "objectId": "gC_b",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Trainer bios.\n"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "objectId": "gC_grp",
+     "elementGroup": {
+      "children": [
+       {
+        "objectId": "gC_g1",
+        "shape": {
+         "text": {
+          "textElements": [
+           {
+            "paragraphMarker": {}
+           },
+           {
+            "textRun": {
+             "content": "Serhii\n"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "objectId": "gC_g2",
+        "shape": {
+         "text": {
+          "textElements": [
+           {
+            "paragraphMarker": {}
+           },
+           {
+            "textRun": {
+             "content": "Jonas\n"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "slideProperties": {
+    "notesPage": {
+     "notesProperties": {
+      "speakerNotesObjectId": "gC_n"
+     },
+     "pageElements": [
+      {
+       "objectId": "gC_n",
+       "shape": {
+        "text": {
+         "textElements": [
+          {
+           "paragraphMarker": {}
+          },
+          {
+           "textRun": {
+            "content": "\n"
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

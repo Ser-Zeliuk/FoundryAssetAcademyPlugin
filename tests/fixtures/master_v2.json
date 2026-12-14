@@ -1,0 +1,278 @@
+{
+ "presentationId": "TESTDECK",
+ "title": "Test master",
+ "revisionId": "rev2",
+ "slides": [
+  {
+   "objectId": "gA",
+   "pageElements": [
+    {
+     "objectId": "gA_t",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Foundry takes data to decisions in three layers\n"
+         }
+        }
+       ]
+      },
+      "placeholder": {
+       "type": "TITLE"
+      }
+     }
+    },
+    {
+     "objectId": "gA_b",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Interface, Ontology and Data layers.\n"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "slideProperties": {
+    "notesPage": {
+     "notesProperties": {
+      "speakerNotesObjectId": "gA_n"
+     },
+     "pageElements": [
+      {
+       "objectId": "gA_n",
+       "shape": {
+        "text": {
+         "textElements": [
+          {
+           "paragraphMarker": {}
+          },
+          {
+           "textRun": {
+            "content": "Start with the big picture.\n"
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "objectId": "gD",
+   "pageElements": [
+    {
+     "objectId": "gD_t",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Code Repositories build pipelines in Python\n"
+         }
+        }
+       ]
+      },
+      "placeholder": {
+       "type": "TITLE"
+      }
+     }
+    },
+    {
+     "objectId": "gD_b",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "When Pipeline Builder is not enough.\n"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "slideProperties": {
+    "notesPage": {
+     "notesProperties": {
+      "speakerNotesObjectId": "gD_n"
+     },
+     "pageElements": [
+      {
+       "objectId": "gD_n",
+       "shape": {
+        "text": {
+         "textElements": [
+          {
+           "paragraphMarker": {}
+          },
+          {
+           "textRun": {
+            "content": "Show the polars example.\n"
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "objectId": "gB",
+   "pageElements": [
+    {
+     "objectId": "gB_t",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Pipeline Builder creates pipeline workflows\n"
+         }
+        }
+       ]
+      },
+      "placeholder": {
+       "type": "TITLE"
+      }
+     }
+    },
+    {
+     "objectId": "gB_b",
+     "shape": {
+      "text": {
+       "textElements": [
+        {
+         "paragraphMarker": {}
+        },
+        {
+         "textRun": {
+          "content": "Inputs, transform, preview, deliver, outputs. Use incremental inputs for large data.\n"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "objectId": "gB_tbl",
+     "table": {
+      "rows": 2,
+      "columns": 2,
+      "tableRows": [
+       {
+        "tableCells": [
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "Step"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "What"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "tableCells": [
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "Join"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "text": {
+           "textElements": [
+            {
+             "textRun": {
+              "content": "Combine datasets"
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "objectId": "gB_img",
+     "image": {
+      "contentUrl": "https://example/signed?x=2"
+     }
+    }
+   ],
+   "slideProperties": {
+    "notesPage": {
+     "notesProperties": {
+      "speakerNotesObjectId": "gB_n"
+     },
+     "pageElements": [
+      {
+       "objectId": "gB_n",
+       "shape": {
+        "text": {
+         "textElements": [
+          {
+           "paragraphMarker": {}
+          },
+          {
+           "textRun": {
+            "content": "\n"
+           }
+          }
+         ]
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

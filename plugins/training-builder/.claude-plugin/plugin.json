@@ -1,0 +1,8 @@
+{
+  "name": "training-builder",
+  "version": "0.1.0",
+  "description": "Foundry Academy Training Builder: index the master deck as one file per slide and re-index it after the master changes.",
+  "author": {
+    "name": "Unit8"
+  }
+}

@@ -1,0 +1,11 @@
+# Every client name, platform name, system or person that must never appear in the library.
+# Checked case-insensitively against slide titles, bodies and speaker notes on every re-index.
+# Add terms whenever a new source deck is ingested.
+terms:
+  - Boston Scientific
+  - BSCI
+  - BSci
+  - Stargate
+  - ContactOne
+  - CardioPace
+  - Limerick

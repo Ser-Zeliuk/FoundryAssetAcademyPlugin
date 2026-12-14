@@ -1,0 +1,8 @@
+# Modules from the spec (Draft v0.1). Add, rename or retire here; slides keep their module IDs.
+M1: Foundry basics and data pipelines
+M2: Ontology and Workshop apps
+M3: AIP and Automate
+M4: Governance and security
+M5: Data connections and streaming
+M6: Quiver and time series
+M7: Pro-code (code repositories, functions, ontology as code)
